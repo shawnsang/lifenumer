@@ -59,7 +59,10 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
           min="1900-01-01"
           max={max}
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={(e) => {
+            setDate(e.target.value)
+            setError(null)
+          }}
         />
 
         <span className="field-label">性别</span>
@@ -70,7 +73,10 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
               role="radio"
               aria-checked={gender === g}
               className={gender === g ? 'segmented-item active' : 'segmented-item'}
-              onClick={() => setGender(g)}
+              onClick={() => {
+                setGender(g)
+                setError(null)
+              }}
             >
               {g}
             </button>

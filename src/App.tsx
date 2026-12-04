@@ -20,7 +20,7 @@ export default function App() {
       <Settings
         theme={theme}
         onThemeChange={setTheme}
-        onBack={() => setView(birth ? 'report' : 'home')}
+        onBack={() => setView('home')}
       />
     )
   }

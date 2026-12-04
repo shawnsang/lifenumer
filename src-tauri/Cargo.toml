@@ -20,6 +20,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-store = "2.5"
 keyring-core = "1.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "http2", "charset"] }
+futures-util = "0.3"
+
+# llm 模块尚未接入 lib.rs（Task 5 才注册），先以独立测试目标跑其单元测试
+[[test]]
+name = "llm"
+path = "src/llm/mod.rs"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 keyring = { version = "4.2", features = ["v1"] }

@@ -6,9 +6,12 @@ import { DEFAULT_THEME, type ThemeId } from './ui/theme/themes'
 import type { Birth } from './ui/types'
 
 type View = 'home' | 'report' | 'settings'
+/** 设置页有两个入口（首页、报告页），返回时回到来源视图 */
+type SettingsSource = 'home' | 'report'
 
 export default function App() {
   const [view, setView] = useState<View>('home')
+  const [settingsSource, setSettingsSource] = useState<SettingsSource>('home')
   const [birth, setBirth] = useState<Birth | null>(null)
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME)
 
@@ -16,12 +19,17 @@ export default function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
+  function openSettings(from: SettingsSource) {
+    setSettingsSource(from)
+    setView('settings')
+  }
+
   if (view === 'settings') {
     return (
       <Settings
         theme={theme}
         onThemeChange={setTheme}
-        onBack={() => setView('home')}
+        onBack={() => setView(settingsSource)}
       />
     )
   }
@@ -31,7 +39,7 @@ export default function App() {
       <Report
         birth={birth}
         onBack={() => setView('home')}
-        onOpenSettings={() => setView('settings')}
+        onOpenSettings={() => openSettings('report')}
       />
     )
   }
@@ -42,7 +50,7 @@ export default function App() {
         setBirth(b)
         setView('report')
       }}
-      onOpenSettings={() => setView('settings')}
+      onOpenSettings={() => openSettings('home')}
     />
   )
 }

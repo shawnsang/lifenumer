@@ -30,6 +30,28 @@ function wuxingOf(n: number): Wuxing {
   return value
 }
 
+/** 除 8 的余数文案：余 0 时说明「余 0 作 8」，否则给出实际余数（二选一，不叠加） */
+function remainderText(n: number): string {
+  const r = n % 8
+  return r === 0 ? '余 0 作 8' : `余 ${r}`
+}
+
+/**
+ * 归元过程链：反复把各位相加到个位，收集每一步（含起点与终点）。
+ * core 的 digitalRoot 是模块私有函数且只返回终值，这里是展示层的同一算法展开。
+ */
+function digitalRootChain(n: number): number[] {
+  const chain = [n]
+  let v = n
+  while (v >= 10) {
+    v = String(v)
+      .split('')
+      .reduce((acc, d) => acc + Number(d), 0)
+    chain.push(v)
+  }
+  return chain
+}
+
 export function Report({ birth, onBack, onOpenSettings }: Props) {
   const { year, month, day, gender } = birth
   const result = calculateLifeNumber(year, month, day)
@@ -43,9 +65,10 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
   // 先天作下卦、后天作上卦
   const hexagram = getHexagramByCombined(result.combined)
   const relation = relationOf(innateElement, acquiredElement)
+  const rootChain = digitalRootChain(result.sum)
 
   return (
-    <div className="page">
+    <main className="page">
       <header className="topbar">
         <button className="topbar-link" onClick={onBack}>
           返回
@@ -98,20 +121,18 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
           {result.digits.join(' + ')} = {result.sum}
         </li>
         <li>
-          先天数：{result.sum} ÷ 8 余 {result.sum % 8}
-          {result.sum % 8 === 0 ? '（余 0 作 8）' : ''} → {result.innate}（{innateGua.name}）
+          先天数：{result.sum} ÷ 8 {remainderText(result.sum)} → {result.innate}（{innateGua.name}）
         </li>
         <li>
-          归元：{result.sum} → {result.root}
+          归元：{rootChain.join(' → ')}
         </li>
         <li>
-          后天数：{result.root} ÷ 8 余 {result.root % 8}
-          {result.root % 8 === 0 ? '（余 0 作 8）' : ''} → {result.acquired}（{acquiredGua.name}）
+          后天数：{result.root} ÷ 8 {remainderText(result.root)} → {result.acquired}（{acquiredGua.name}）
         </li>
         <li>
           组合数：{result.combined} → 上{acquiredGua.name}下{innateGua.name} = {hexagram.name}
         </li>
       </ol>
-    </div>
+    </main>
   )
 }

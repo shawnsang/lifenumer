@@ -1485,7 +1485,7 @@ export function parseInline(text: string): InlineToken[] {
 - [ ] **Step 4: 跑测试确认通过**
 
 Run: `npx vitest run src/__tests__/sections.test.ts`
-Expected: PASS（11 个用例）
+Expected: PASS（10 个用例：splitSections 6 个 + parseInline 4 个）
 
 - [ ] **Step 5: 提交**
 

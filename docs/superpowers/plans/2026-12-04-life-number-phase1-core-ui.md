@@ -1562,17 +1562,31 @@ npm test
 
 上面 64 条卦辞与大象传是草稿数据，交付前必须对照权威文本核校，不允许凭记忆定稿。
 
-1. 打开《周易》权威文本，推荐 https://ctext.org/book-of-changes/zhs ，并参照《周易本义》通行本。
-2. 逐卦核对 `judgment`（卦辞）与 `image`（大象传）两栏，标点与异体字以通行本为准。
-3. 已知需要留意的异文：革卦「巳日乃孚」（部分版本作「已日」）、井卦「汔至，亦未繘井」、震卦「震来虩虩」、观卦「有孚颙若」、谦卦「裒多益寡」。
-4. 发现差异就改 `src/core/hexagrams.ts`，然后重跑 `npm test`。
+**核校底本已由控制器抓取到本地**（Wikisource 的《周易》维基文库版，逐卦一页 + `/大象` 全篇大象传）：
+
+- `/tmp/ws2/` 目录下有控制器抓取的原始 JSON（含全部 64 卦经文与大象传）
+- 控制器已把抓到的原文整理到 `/tmp/ws_text/`，每卦一个文件，另有 `daxiang.txt` 为全部大象传
+
+核校步骤：
+
+1. 读 `/tmp/ws_text/` 下各卦文件与 `daxiang.txt`，取出该卦的卦辞（`judgment`）与大象传（`image`）原文
+2. 逐卦核对 `judgment`（卦辞）与 `image`（大象传）两栏：
+   - **字符以底本为准**（简体转写后逐字比对）
+   - **标点以通行本为准**——底本标点存在转写问题（如剥卦底本作「不利。有攸往。」，把一句拆成两句；既济底本作「亨小。利贞。」），通行本标点更可靠。这是有意的规则选择，核校记录须写明理由
+3. 注意底本「卦名是否属于正文」的两种格式：`'''卦名'''：`（有冒号，卦名是标签，正文不含卦名）与 `'''卦名'''正文`（无冒号，卦名是句子成分，须保留）。履、同人、否三卦属后者
+4. 若本地底本缺失某个卦，用 Wikisource API 补取：
+
+```bash
+curl -s -A "Mozilla/5.0" "https://zh.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&titles=$(python3 -c "import urllib.parse;print(urllib.parse.quote('周易/未濟'))")&format=json&formatversion=2"
+```
+
 5. 把核对结果记入 `docs/notes/hexagram-verification.md`，格式如下：
 
 ```markdown
 # 六十四卦原文核校记录
 
 - 核校日期：YYYY-MM-DD
-- 依据文本：https://ctext.org/book-of-changes/zhs （若改用其他文本，写实际网址）
+- 依据文本：Wikisource《周易》https://zh.wikisource.org/wiki/周易 （经文逐卦页 + /大象 全篇）
 
 ## 修正项
 

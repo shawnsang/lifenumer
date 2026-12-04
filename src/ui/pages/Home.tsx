@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { validateBirthDate } from '../../core/life-number'
 import type { Birth } from '../types'
 
@@ -7,10 +7,13 @@ interface Props {
   onOpenSettings: () => void
 }
 
+const GENDERS = ['男', '女'] as const
+
 export function Home({ onSubmit, onOpenSettings }: Props) {
   const [date, setDate] = useState('')
   const [gender, setGender] = useState<'男' | '女' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const genderRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const today = new Date()
   const max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
@@ -34,6 +37,46 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
     }
     setError(null)
     onSubmit({ year: y, month: m, day: d, gender })
+  }
+
+  /** radiogroup 的方向键导航：选中即移动焦点（WAI-ARIA radiogroup 模式） */
+  function selectGender(index: number) {
+    const g = GENDERS[index]
+    if (!g) return
+    setGender(g)
+    setError(null)
+    genderRefs.current[index]?.focus()
+  }
+
+  function handleGenderKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = GENDERS.length - 1
+    let next: number | null = null
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        next = index === last ? 0 : index + 1
+        break
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        next = index === 0 ? last : index - 1
+        break
+      case 'Home':
+        next = 0
+        break
+      case 'End':
+        next = last
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    selectGender(next)
+  }
+
+  /** roving tabindex：整个 radiogroup 在 Tab 序列里只占一个停靠点 */
+  function tabIndexFor(index: number): number {
+    if (gender === null) return index === 0 ? 0 : -1
+    return GENDERS[index] === gender ? 0 : -1
   }
 
   return (
@@ -67,16 +110,18 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
 
         <span className="field-label">性别</span>
         <div className="segmented" role="radiogroup" aria-label="性别">
-          {(['男', '女'] as const).map((g) => (
+          {GENDERS.map((g, index) => (
             <button
               key={g}
+              ref={(el) => {
+                genderRefs.current[index] = el
+              }}
               role="radio"
               aria-checked={gender === g}
+              tabIndex={tabIndexFor(index)}
               className={gender === g ? 'segmented-item active' : 'segmented-item'}
-              onClick={() => {
-                setGender(g)
-                setError(null)
-              }}
+              onClick={() => selectGender(index)}
+              onKeyDown={(event) => handleGenderKeyDown(event, index)}
             >
               {g}
             </button>

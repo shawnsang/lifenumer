@@ -42,6 +42,7 @@
 - Create: `src/main.tsx`
 - Create: `src/App.tsx`
 - Create: `src/styles/global.css`
+- Create: `src/vite-env.d.ts`（内容为 `/// <reference types="vite/client" />`）
 - Create: `scripts/make-icon.mjs`
 - Create: `src-tauri/Cargo.toml`
 - Create: `src-tauri/build.rs`
@@ -129,7 +130,7 @@ git push -u origin HEAD
 
 ```bash
 npm install react react-dom @tauri-apps/api
-npm install -D vite @vitejs/plugin-react typescript vitest @types/react @types/react-dom @tauri-apps/cli
+npm install -D vite @vitejs/plugin-react typescript vitest @types/react @types/react-dom @tauri-apps/cli jsdom @testing-library/react @testing-library/jest-dom
 ```
 
 - [ ] **Step 5: 创建 vite.config.ts**
@@ -143,9 +144,14 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   build: { target: 'safari13' },
-  test: { environment: 'node', include: ['src/__tests__/**/*.test.ts'] },
+  test: {
+    environment: 'jsdom',
+    include: ['src/__tests__/**/*.test.{ts,tsx}'],
+  },
 })
 ```
+
+`include` 必须同时匹配 `.tsx`，否则后续任务的组件测试会被静默跳过而 `vitest run` 仍返回 0。`environment: 'jsdom'` 是组件测试的前提。
 
 - [ ] **Step 6: 创建 tsconfig.json**
 
@@ -178,7 +184,7 @@ export default defineConfig({
 <html lang="zh-CN" data-theme="xuanzhi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>生命数字</title>
   </head>
   <body>
@@ -351,7 +357,9 @@ fn main() {
   "version": "0.1.0",
   "identifier": "com.lifenumber.app",
   "build": {
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -421,7 +429,7 @@ git ls-files
 npm run build
 ```
 
-预期：`tsc --noEmit` 无报错，`vite build` 输出 `dist/`。此时还没有测试文件，`npm test` 会报 No test files found，属正常，Task 2 起加入测试。
+预期：`tsc --noEmit` 无报错，`vite build` 输出 `dist/`。此时还没有测试文件，`npm test` 会以退出码 1 结束并输出 `No test files found`，属正常，Task 2 起加入测试。
 
 - [ ] **Step 13: 验证 Tauri 能启动**
 

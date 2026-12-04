@@ -2,8 +2,8 @@
 html, body, #root { height: 100%; }
 body {
   font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--bg, #f3eee4);
+  color: var(--ink, #23201C);
   -webkit-tap-highlight-color: transparent;
 }
 button { cursor: pointer; border: none; background: none; font: inherit; color: inherit; }

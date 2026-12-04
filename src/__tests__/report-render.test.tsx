@@ -19,24 +19,54 @@ function texts(container: HTMLElement, selector: string): string[] {
 /**
  * 除五行外的全部取象取值（含说卦传原文）。
  * 产品硬约束：取象只作大模型的知识底座，不在界面上展示。
+ *
+ * 五行本身允许上屏（先天/后天卦旁各标一个五行），故 element 不计入禁止集；
+ * 同一卦里与五行同值的取象项（如巽卦的植物「木」）同样要排除，否则守卫会误报。
  */
 function forbiddenXiangValues(n: number): string[] {
   const x = getXiang(n)
-  return [
-    ...[
-      x.virtue,
-      x.directionLater,
-      x.directionEarlier,
-      x.family,
-      x.body,
-      x.animal,
-      x.plant,
-      x.season,
-      x.color,
-    ].flatMap((f) => (f ? [f.value] : [])),
-    ...x.quotes,
+  const element = x.element.value
+  const fields = [
+    x.virtue,
+    x.directionLater,
+    x.directionEarlier,
+    x.family,
+    x.body,
+    x.animal,
+    x.plant,
+    x.season,
+    x.color,
   ]
+  return [
+    ...fields.flatMap((f) => (f ? [f.value] : [])),
+    ...x.quotes,
+  ].filter((v) => v !== element)
 }
+
+/**
+ * 页面里出现的一切可见文本与属性值：
+ * 只读 textContent 会对 aria-label、title、alt 等属性内的泄漏失明。
+ */
+function renderedContent(container: HTMLElement): string {
+  const parts: string[] = [container.textContent ?? '']
+  const walk = (el: Element) => {
+    for (const attr of Array.from(el.attributes)) parts.push(attr.value)
+    for (const child of Array.from(el.children)) walk(child)
+  }
+  walk(container)
+  return parts.join('\n')
+}
+
+/** 覆盖 8 个卦数的出生日期（1900-01-01 ~ 1900-01-07 的先天/后天恰好覆盖 1–8） */
+const DATES_COVERING_ALL_GUA: ReadonlyArray<readonly [number, number, number]> = [
+  [1900, 1, 1],
+  [1900, 1, 2],
+  [1900, 1, 3],
+  [1900, 1, 4],
+  [1900, 1, 5],
+  [1900, 1, 6],
+  [1900, 1, 7],
+]
 
 describe('Report 渲染', () => {
   it('基本信息、组合数与卦名', () => {
@@ -82,30 +112,38 @@ describe('Report 渲染', () => {
     expect(container.textContent).not.toContain('余 0（余 0 作 8）')
   })
 
-  it('取象字段不上屏（卦德、方位、家庭、身体、动物、植物、时令、颜色、原文）', () => {
-    for (const [year, month, day] of [
-      [1990, 5, 15],
-      [1999, 9, 29],
-    ] as const) {
+  it('取象字段不上屏：8 卦全覆盖，且文本与属性都不放过', () => {
+    const covered = new Set<number>()
+    for (const [year, month, day] of DATES_COVERING_ALL_GUA) {
       const { container, unmount } = renderReport(year, month, day)
-      const text = container.textContent ?? ''
+      const content = renderedContent(container)
       const { innate, acquired } = calculateLifeNumber(year, month, day)
+      covered.add(innate)
+      covered.add(acquired)
       for (const n of [innate, acquired]) {
         const values = forbiddenXiangValues(n)
         // 守卫本身不能是空的，否则这条断言形同虚设
         expect(values.length).toBeGreaterThan(0)
         for (const v of values) {
-          expect(text.includes(v), `${year}-${month}-${day} 卦数 ${n} 的取象「${v}」不应上屏`).toBe(
+          expect(content.includes(v), `${year}-${month}-${day} 卦数 ${n} 的取象「${v}」不应上屏`).toBe(
             false,
           )
         }
       }
       unmount()
     }
+    // 守卫必须覆盖 8 卦全覆盖，否则将来新增卦数时这条守卫会形同虚设
+    expect(Array.from(covered).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('五行是允许上屏的取象项', () => {
+    const { container } = renderReport(1990, 5, 15)
+    expect(texts(container, '.gua-meta')).toEqual(['先天 · 水', '后天 · 火'])
   })
 
   it('用 main 地标承载页面内容', () => {
     const { container } = renderReport(1990, 5, 15)
-    expect(container.querySelectorAll('main.page')).toHaveLength(1)
+    expect(container.querySelectorAll('main.report')).toHaveLength(1)
+    expect(container.querySelectorAll('main.page')).toHaveLength(0)
   })
 })

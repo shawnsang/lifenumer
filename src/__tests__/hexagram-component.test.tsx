@@ -2,8 +2,13 @@ import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import { Hexagram } from '../ui/components/Hexagram'
 
-/** src/ui 下的全部源码（原始文本），用于字符禁令守护 */
-const UI_SOURCES = import.meta.glob('/src/ui/**/*.{ts,tsx}', {
+/**
+ * 全部前端源码（原始文本），用于字符禁令守护。
+ * 覆盖 src/ 全树（含 .css 与 src/ 根部的 App.tsx、main.tsx、global.css）——
+ * CSS 的 content 属性是装饰字形的自然位置，漏掉它等于留了后门。
+ * 测试目录自身含卦象字符字面量，故排除。
+ */
+const UI_SOURCES = import.meta.glob('/src/**/*.{ts,tsx,css}', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -18,10 +23,10 @@ describe('Hexagram', () => {
   })
 })
 
-describe('src/ui 源码', () => {
+describe('src 源码', () => {
   it('不含卦象字符', () => {
     const trigramChars = '☰☱☲☳☴☵☶☷'
-    const paths = Object.keys(UI_SOURCES)
+    const paths = Object.keys(UI_SOURCES).filter((p) => !p.includes('__tests__'))
     // glob 若一条都没匹配上，这条守护就形同虚设
     expect(paths.length).toBeGreaterThan(0)
     for (const path of paths) {

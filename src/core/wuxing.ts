@@ -33,6 +33,9 @@ const MEANING: Record<Relation, string> = {
 
 /**
  * ti 为先天卦五行（体），yong 为后天卦五行（用）。
+ *
+ * wuxingText 是用户可见的关系区文案，一律以体（先天）在前，
+ * 与报告页「先天在左、后天在右」的版式读向一致。
  */
 export function relationOf(ti: Wuxing, yong: Wuxing): WuxingRelation {
   let relation: Relation
@@ -40,19 +43,19 @@ export function relationOf(ti: Wuxing, yong: Wuxing): WuxingRelation {
 
   if (ti === yong) {
     relation = '比和'
-    wuxingText = `${ti}${yong}同气`
+    wuxingText = `${ti}同气`
   } else if (generates(ti, yong)) {
     relation = '体生用'
     wuxingText = `${ti}生${yong}`
   } else if (generates(yong, ti)) {
     relation = '用生体'
-    wuxingText = `${yong}生${ti}`
+    wuxingText = `${ti}得${yong}生`
   } else if (controls(ti, yong)) {
     relation = '体克用'
     wuxingText = `${ti}克${yong}`
   } else {
     relation = '用克体'
-    wuxingText = `${yong}克${ti}`
+    wuxingText = `${ti}受${yong}克`
   }
 
   return { relation, wuxingText, meaning: MEANING[relation] }

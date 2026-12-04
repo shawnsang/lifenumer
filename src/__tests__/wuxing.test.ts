@@ -38,15 +38,21 @@ describe('生克规则', () => {
 
 describe('relationOf', () => {
   it('同五行是比和', () => {
-    expect(relationOf('水', '水').relation).toBe('比和')
+    const r = relationOf('水', '水')
+    expect(r.relation).toBe('比和')
+    expect(r.wuxingText).toBe('水同气')
   })
 
   it('先天生后天是体生用', () => {
-    expect(relationOf('木', '火').relation).toBe('体生用')
+    const r = relationOf('木', '火')
+    expect(r.relation).toBe('体生用')
+    expect(r.wuxingText).toBe('木生火')
   })
 
   it('后天生先天是用生体', () => {
-    expect(relationOf('火', '木').relation).toBe('用生体')
+    const r = relationOf('木', '水')
+    expect(r.relation).toBe('用生体')
+    expect(r.wuxingText).toBe('木得水生')
   })
 
   it('先天克后天是体克用', () => {
@@ -56,10 +62,19 @@ describe('relationOf', () => {
   })
 
   it('后天克先天是用克体', () => {
-    expect(relationOf('火', '水').relation).toBe('用克体')
+    const r = relationOf('火', '水')
+    expect(r.relation).toBe('用克体')
+    expect(r.wuxingText).toBe('火受水克')
   })
 
-  it('八八六十四组合恰好落在五类关系里', () => {
+  it('关系区文案一律以体（先天）在前', () => {
+    // 25 个组合的文案首个字都必须是体（先天）的五行
+    for (const ti of ALL) for (const yong of ALL) {
+      expect(relationOf(ti, yong).wuxingText.startsWith(ti)).toBe(true)
+    }
+  })
+
+  it('五类关系恰好覆盖（五行层 25 组）', () => {
     const seen = new Set<string>()
     for (const a of ALL) for (const b of ALL) seen.add(relationOf(a, b).relation)
     expect([...seen].sort()).toEqual(['体克用', '体生用', '比和', '用克体', '用生体'].sort())
@@ -76,8 +91,8 @@ describe('relationOf', () => {
 
 describe('五行文案', () => {
   it('比和的五行描述', () => {
-    expect(relationOf('水', '水').wuxingText).toBe('水水同气')
-    expect(relationOf('木', '木').wuxingText).toBe('木木同气')
+    expect(relationOf('水', '水').wuxingText).toBe('水同气')
+    expect(relationOf('木', '木').wuxingText).toBe('木同气')
   })
 
   it('体生用的五行描述', () => {
@@ -86,8 +101,8 @@ describe('五行文案', () => {
   })
 
   it('用生体的五行描述', () => {
-    expect(relationOf('火', '木').wuxingText).toBe('木生火')
-    expect(relationOf('木', '水').wuxingText).toBe('水生木')
+    expect(relationOf('木', '水').wuxingText).toBe('木得水生')
+    expect(relationOf('火', '木').wuxingText).toBe('火得木生')
   })
 
   it('体克用的五行描述', () => {
@@ -96,30 +111,53 @@ describe('五行文案', () => {
   })
 
   it('用克体的五行描述', () => {
-    expect(relationOf('火', '水').wuxingText).toBe('水克火')
-    expect(relationOf('土', '木').wuxingText).toBe('木克土')
+    expect(relationOf('火', '水').wuxingText).toBe('火受水克')
+    expect(relationOf('土', '木').wuxingText).toBe('土受木克')
   })
 
-  it('体用互换时五行描述相同但关系标签相反', () => {
-    // 五行描述始终把「生者／克者」放在前面，故体用互换后文本不变，关系标签翻转
-    expect(relationOf('水', '火').wuxingText).toBe(relationOf('火', '水').wuxingText)
+  it('体用互换时关系标签相反，且各自文案仍以自己的体在前', () => {
     expect(relationOf('水', '火').relation).toBe('体克用')
     expect(relationOf('火', '水').relation).toBe('用克体')
+    expect(relationOf('水', '火').wuxingText).toBe('水克火')
+    expect(relationOf('火', '水').wuxingText).toBe('火受水克')
 
-    expect(relationOf('木', '火').wuxingText).toBe(relationOf('火', '木').wuxingText)
     expect(relationOf('木', '火').relation).toBe('体生用')
     expect(relationOf('火', '木').relation).toBe('用生体')
+    expect(relationOf('木', '火').wuxingText).toBe('木生火')
+    expect(relationOf('火', '木').wuxingText).toBe('火得木生')
   })
 
   it('五行描述中的生克方向与关系一致', () => {
     for (const a of ALL) for (const b of ALL) {
       const r = relationOf(a, b)
       if (r.relation === '体生用') expect(r.wuxingText).toBe(`${a}生${b}`)
-      if (r.relation === '用生体') expect(r.wuxingText).toBe(`${b}生${a}`)
+      if (r.relation === '用生体') expect(r.wuxingText).toBe(`${a}得${b}生`)
       if (r.relation === '体克用') expect(r.wuxingText).toBe(`${a}克${b}`)
-      if (r.relation === '用克体') expect(r.wuxingText).toBe(`${b}克${a}`)
-      if (r.relation === '比和') expect(r.wuxingText).toBe(`${a}${b}同气`)
+      if (r.relation === '用克体') expect(r.wuxingText).toBe(`${a}受${b}克`)
+      if (r.relation === '比和') expect(r.wuxingText).toBe(`${a}同气`)
     }
+  })
+})
+
+describe('关系释义', () => {
+  it('比和的释义', () => {
+    expect(relationOf('水', '水').meaning).toBe('内外一致，本性与后天同向')
+  })
+
+  it('体生用的释义', () => {
+    expect(relationOf('木', '火').meaning).toBe('本性滋养后天，付出型')
+  })
+
+  it('用生体的释义', () => {
+    expect(relationOf('木', '水').meaning).toBe('环境滋养本性，得助')
+  })
+
+  it('体克用的释义', () => {
+    expect(relationOf('水', '火').meaning).toBe('本性主导后天')
+  })
+
+  it('用克体的释义', () => {
+    expect(relationOf('火', '水').meaning).toBe('后天环境形成压力')
   })
 })
 
@@ -143,6 +181,12 @@ describe('二十五个体用组合', () => {
       expect(relations).toContain(r.relation)
       expect(r.meaning.length).toBeGreaterThan(0)
       expect(r.wuxingText.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('每个组合的文案都以体（先天）为首字', () => {
+    for (const ti of ALL) for (const yong of ALL) {
+      expect(relationOf(ti, yong).wuxingText.startsWith(ti)).toBe(true)
     }
   })
 

@@ -1,4 +1,4 @@
-export type Source = '说卦传' | '汉代象数' | '伏羲方位'
+export type Source = '说卦传' | '汉代象数' | '邵雍先天'
 
 export interface XiangField {
   value: string
@@ -12,7 +12,7 @@ export interface GuaXiang {
   element: XiangField
   /** 后天方位（文王八卦） */
   directionLater: XiangField
-  /** 先天方位（伏羲八卦） */
+  /** 先天方位（邵雍先天图） */
   directionEarlier: XiangField
   /** 家庭角色 */
   family: XiangField
@@ -32,7 +32,8 @@ export interface GuaXiang {
 
 const s = (value: string): XiangField => ({ value, source: '说卦传' })
 const h = (value: string): XiangField => ({ value, source: '汉代象数' })
-const f = (value: string): XiangField => ({ value, source: '伏羲方位' })
+/** 先天方位出自北宋邵雍先天图，非伏羲所定 */
+const f = (value: string): XiangField => ({ value, source: '邵雍先天' })
 
 export const XIANG: Record<number, GuaXiang> = Object.freeze({
   1: {
@@ -56,8 +57,10 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
     ],
   },
   2: {
+    // 原文作「兑，说也」，说通悦，取通行用字
     virtue: s('悦'),
     element: h('金'),
+    // 原文第五章未言兑之方位，「正西」出自孔颖达疏
     directionLater: s('正西'),
     directionEarlier: f('东南'),
     family: s('少女'),
@@ -158,6 +161,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
     family: s('少男'),
     body: s('手'),
     animal: s('狗、鼠'),
+    // 「果蓏」据《周易正义》本；ctext 系本作「果苽」
     plant: s('果蓏、坚多节之木'),
     season: h('立春'),
     color: null,
@@ -172,6 +176,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   8: {
     virtue: s('顺'),
     element: h('土'),
+    // 原文第五章未言坤之方位，郑玄注「坤不言方者」，据后天卦位框架补全
     directionLater: s('西南'),
     directionEarlier: f('正北'),
     family: s('母'),

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { XIANG, getXiang } from '../core/xiang'
 
-const SOURCES = ['说卦传', '汉代象数', '伏羲方位']
+const SOURCES = ['说卦传', '汉代象数', '邵雍先天']
 
 describe('XIANG', () => {
   it('八卦取象齐备', () => {

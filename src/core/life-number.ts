@@ -71,9 +71,23 @@ export function calculateAge(
   day: number,
   today: Date = new Date(),
 ): number {
+  // 2 月 29 日出生者在平年按 3 月 1 日过生日
+  let effectiveMonth = month
+  let effectiveDay = day
+  if (month === 2 && day === 29) {
+    const isLeapYear =
+      (today.getFullYear() % 4 === 0 && today.getFullYear() % 100 !== 0) ||
+      today.getFullYear() % 400 === 0
+    if (!isLeapYear) {
+      effectiveMonth = 3
+      effectiveDay = 1
+    }
+  }
+
   let age = today.getFullYear() - year
   const beforeBirthday =
-    today.getMonth() < month - 1 || (today.getMonth() === month - 1 && today.getDate() < day)
+    today.getMonth() < effectiveMonth - 1 ||
+    (today.getMonth() === effectiveMonth - 1 && today.getDate() < effectiveDay)
   if (beforeBirthday) age -= 1
   return age
 }

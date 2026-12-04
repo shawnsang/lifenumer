@@ -124,4 +124,13 @@ describe('calculateAge', () => {
   it('未满周岁的婴儿算 0 岁', () => {
     expect(calculateAge(2026, 12, 1, new Date(2026, 12, 4))).toBe(0)
   })
+
+  it('2 月 29 日出生者在平年按 3 月 1 日过生日', () => {
+    // 2000-02-29 生于 2026-02-28：平年，尚未到 3/1
+    expect(calculateAge(2000, 2, 29, new Date(2026, 1, 28))).toBe(25)
+    // 2000-02-29 生于 2026-03-01：已过生日
+    expect(calculateAge(2000, 2, 29, new Date(2026, 2, 1))).toBe(26)
+    // 闰年当年 2 月 29 日当天
+    expect(calculateAge(2000, 2, 29, new Date(2024, 1, 29))).toBe(24)
+  })
 })

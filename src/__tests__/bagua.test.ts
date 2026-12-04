@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { GUA, getGua, hexagramYao } from '../core/bagua'
+import { GUA, getGua, hexagramYao, isGuaNumber } from '../core/bagua'
 
 describe('GUA', () => {
   it('八卦齐备且数序正确', () => {
@@ -21,14 +21,27 @@ describe('GUA', () => {
   })
 
   it('越界取卦抛错', () => {
-    expect(() => getGua(0)).toThrow()
-    expect(() => getGua(9)).toThrow()
+    expect(() => getGua(0)).toThrow('卦数必须在 1–8 之间')
+    expect(() => getGua(9)).toThrow('卦数必须在 1–8 之间')
+  })
+
+  it('isGuaNumber 只接受 1–8 的整数', () => {
+    expect(isGuaNumber(1)).toBe(true)
+    expect(isGuaNumber(8)).toBe(true)
+    expect(isGuaNumber(0)).toBe(false)
+    expect(isGuaNumber(9)).toBe(false)
+    expect(isGuaNumber(1.5)).toBe(false)
+    expect(isGuaNumber(NaN)).toBe(false)
+  })
+
+  it('GUA 已冻结，外部无法改写卦象', () => {
+    expect(Object.isFrozen(GUA)).toBe(true)
   })
 
   it('卦号与键一致，且取回同一实例', () => {
     for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
       expect(getGua(n).number).toBe(n)
-      expect(getGua(n)).toBe(GUA[n])
+      expect(getGua(n)).toBe(GUA[n as keyof typeof GUA])
     }
   })
 })
@@ -50,10 +63,13 @@ describe('hexagramYao', () => {
     }
   })
 
-  it('始终返回六爻', () => {
-    for (const upper of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      for (const lower of [1, 2, 3, 4, 5, 6, 7, 8]) {
-        expect(hexagramYao(upper, lower)).toHaveLength(6)
+  it('全部 64 组合的六爻内容与顺序都正确', () => {
+    for (let upper = 1; upper <= 8; upper++) {
+      for (let lower = 1; lower <= 8; lower++) {
+        expect(hexagramYao(upper, lower)).toEqual([
+          ...getGua(lower).yao,
+          ...getGua(upper).yao,
+        ])
       }
     }
   })

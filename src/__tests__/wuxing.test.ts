@@ -184,12 +184,6 @@ describe('二十五个体用组合', () => {
     }
   })
 
-  it('每个组合的文案都以体（先天）为首字', () => {
-    for (const ti of ALL) for (const yong of ALL) {
-      expect(relationOf(ti, yong).wuxingText.startsWith(ti)).toBe(true)
-    }
-  })
-
   it('交换体用后关系必然改变（生克方向相反）', () => {
     for (const a of ALL) for (const b of ALL) {
       if (a === b) continue

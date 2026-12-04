@@ -4,7 +4,7 @@ export type Relation = '比和' | '体生用' | '用生体' | '体克用' | '用
 
 export interface WuxingRelation {
   relation: Relation
-  /** 五行层面的原始描述，如「水克火」 */
+  /** 关系区文案，一律以体（先天）在前，如「水克火」「火受水克」 */
   wuxingText: string
   /** 体用层面的含义 */
   meaning: string

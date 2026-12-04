@@ -91,6 +91,8 @@ android-native-keyring-store = "2.0"
 | `src/core/context-structure.ts` | 上下文七个小节标题 | 加小节时改 |
 | `src/llm/profile/sections.ts` | 画像九个小节的标题与写作要求 | 加节、改写法时改 |
 | `src/llm/profile/rules.ts` | 依据边界、语气、禁区等规则条目 | 改规则时改 |
+| `src/llm/profile/format.ts` | 角色句与输出格式句 | 改措辞时改 |
+| `src/llm/profile/templates.ts` | 结构标签、拼装提示语、请求指令等模板文案 | 改措辞时改 |
 | `src/llm/prompts.ts` | **只做拼接**，不写具体内容 | 几乎不改 |
 
 ---
@@ -119,6 +121,7 @@ android-native-keyring-store = "2.0"
 - Create: `src/core/context.ts`
 - Create: `src/llm/profile/sections.ts`
 - Create: `src/llm/profile/rules.ts`
+- Create: `src/llm/profile/templates.ts`
 - Create: `src/llm/profile/index.ts`
 - Create: `src/llm/types.ts`
 - Create: `src/llm/prompts.ts`
@@ -148,7 +151,8 @@ android-native-keyring-store = "2.0"
   - `src/core/context.ts`：`ContextInput`、`ContextSection { title: string; body: string }`、`buildContextSections(input: ContextInput): ContextSection[]`、`buildProfileContext(input: ContextInput): string`
   - `src/llm/profile/sections.ts`：`ProfileSectionDef { key: string; title: string; guide: string }`、`PROFILE_SECTIONS: ProfileSectionDef[]`、`PROFILE_SECTION_TITLES: string[]`
   - `src/llm/profile/rules.ts`：`ProfileRuleGroup { title: string; items: string[] }`、`PROFILE_RULE_GROUPS: ProfileRuleGroup[]`
-  - `src/llm/profile/index.ts`：重新导出上面两个模块
+  - `src/llm/profile/templates.ts`：`PROMPT_GROUP_HEADING_TEMPLATE`、`PROMPT_SECTION_LINE_TEMPLATE`、`PROMPT_OUTPUT_HEADING`、`PROMPT_SECTION_ORDER_HINT`、`PROMPT_OUTPUT_BLOCK_TEMPLATE`、`PROFILE_REQUEST_INSTRUCTION`、`FOLLOWUP_CONTEXT_INSTRUCTION`、`PROFILE_DRAFT_LABEL`（模板文案也是内容，放数据文件；模板里用 `{name}` 占位符）
+  - `src/llm/profile/index.ts`：重新导出上面四个模块
   - `src/llm/types.ts`：`ChatRole`、`ChatMessage`、`AppSettings`、`ChatRequestPayload`
   - `src/llm/profile/format.ts`：`PROMPT_ROLE: string`、`PROMPT_OUTPUT_FORMAT: string`（角色句与格式句同样属内容，放数据文件）
   - `src/llm/prompts.ts`：`buildSystemPrompt(): string`、`SYSTEM_PROMPT: string`（只做拼接，不含任何具体文案；`PROMPT_ROLE` / `PROMPT_OUTPUT_FORMAT` 仅转发导出）、`buildProfileMessages(contextText: string): ChatMessage[]`、`buildFollowUpMessages(opts): ChatMessage[]`、`trimHistory(history: ChatMessage[], maxRounds?: number): ChatMessage[]`
@@ -783,9 +787,32 @@ describe('SYSTEM_PROMPT', () => {
     }
   })
 
-  it('提示词完全由数据文件拼装，不额外写死内容', () => {
-    expect(buildSystemPrompt()).toBe(SYSTEM_PROMPT)
-    expect(SYSTEM_PROMPT).toContain('不做医疗')
+  it('由数据文件拼装：角色句 + 每个规则分组 + 输出结构块', () => {
+    const blocks = SYSTEM_PROMPT.split('\n\n')
+    // 角色句 1 块 + 规则分组若干块 + 输出结构 1 块
+    expect(blocks).toHaveLength(PROFILE_RULE_GROUPS.length + 2)
+    expect(blocks[0]).toBe(PROMPT_ROLE)
+    for (const group of PROFILE_RULE_GROUPS) {
+      expect(blocks).toContain(`【${group.title}】\n${group.items.map((item) => `- ${item}`).join('\n')}`)
+    }
+    const sectionLines = PROFILE_SECTIONS.map((section, i) => `${i + 1}. ${section.title}：${section.guide}`)
+    expect(blocks[blocks.length - 1]).toContain(sectionLines.join('\n'))
+  })
+})
+
+describe('prompts.ts 只做拼接', () => {
+  it('源码里不出现数据文件里的任何内容字面量', () => {
+    // 用 Vite 的 ?raw 导入拿到源码原文
+    const literals = [
+      PROMPT_ROLE,
+      PROMPT_OUTPUT_FORMAT,
+      ...PROFILE_RULE_GROUPS.flatMap((group) => group.items),
+      ...PROFILE_SECTIONS.map((section) => section.title),
+      ...PROFILE_SECTIONS.map((section) => section.guide),
+    ]
+    for (const literal of literals) {
+      expect(source.includes(literal), `prompts.ts 不应出现内容字面量「${literal}」`).toBe(false)
+    }
   })
 })
 
@@ -940,11 +967,52 @@ export const PROFILE_RULE_GROUPS: ProfileRuleGroup[] = [
 ]
 ```
 
+`src/llm/profile/templates.ts`：
+
+```ts
+/**
+ * 提示词里的模板文案：结构标签、拼装提示语、请求指令。
+ * 这些都是会被用户看到的措辞，改写一律在这里改，
+ * prompts.ts 只负责引用与拼装，不在自己这里写任何中文内容字符串。
+ *
+ * 模板里的 {name} 是占位符，由 prompts.ts 在拼装时替换成数据文件里的内容。
+ */
+
+/** 规则分组标题模板：{title} 是规则分组标题 */
+export const PROMPT_GROUP_HEADING_TEMPLATE = '【{title}】'
+
+/** 输出结构块里一行小节清单的模板：{index} 序号、{title} 小节标题、{guide} 写作要求 */
+export const PROMPT_SECTION_LINE_TEMPLATE = '{index}. {title}：{guide}'
+
+/** 输出结构块的标题 */
+export const PROMPT_OUTPUT_HEADING = '【输出结构】'
+
+/** 输出结构块里的顺序提示语 */
+export const PROMPT_SECTION_ORDER_HINT = '依次写出下列小节，标题一字不改：'
+
+/**
+ * 输出结构块的整体骨架：
+ * {heading} 块标题、{format} 输出格式句、{hint} 顺序提示语、{sections} 小节清单
+ */
+export const PROMPT_OUTPUT_BLOCK_TEMPLATE = '{heading}\n{format}\n{hint}\n{sections}'
+
+/** 画像请求里那条 user 消息的指令 */
+export const PROFILE_REQUEST_INSTRUCTION = '请依据以下资料解读卦象，写出人物画像。'
+
+/** 追问请求里上下文那条 user 消息的指令 */
+export const FOLLOWUP_CONTEXT_INSTRUCTION = '以下是本次解读的资料，后续问题请基于它们作答。'
+
+/** 追问请求里已写画像的标签 */
+export const PROFILE_DRAFT_LABEL = '【已写画像】'
+```
+
 `src/llm/profile/index.ts`：
 
 ```ts
+export * from './format'
 export * from './rules'
 export * from './sections'
+export * from './templates'
 ```
 
 `src/llm/types.ts`：
@@ -975,11 +1043,36 @@ export interface ChatRequestPayload {
 `src/llm/prompts.ts`：
 
 ```ts
-import { PROFILE_RULE_GROUPS, PROFILE_SECTIONS, PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
+import {
+  FOLLOWUP_CONTEXT_INSTRUCTION,
+  PROFILE_DRAFT_LABEL,
+  PROFILE_REQUEST_INSTRUCTION,
+  PROFILE_RULE_GROUPS,
+  PROFILE_SECTIONS,
+  PROMPT_GROUP_HEADING_TEMPLATE,
+  PROMPT_OUTPUT_BLOCK_TEMPLATE,
+  PROMPT_OUTPUT_FORMAT,
+  PROMPT_OUTPUT_HEADING,
+  PROMPT_ROLE,
+  PROMPT_SECTION_LINE_TEMPLATE,
+  PROMPT_SECTION_ORDER_HINT,
+} from './profile'
 import type { ChatMessage } from './types'
 
 // 角色句与格式句的内容在 profile/format.ts，这里只引用，不复制
 export { PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
+
+/**
+ * 模板占位符替换：把模板里的 {name} 换成给定内容。
+ * 模板本身在 profile/templates.ts，这里只做替换，不写任何内容文案。
+ */
+function fill(template: string, values: Record<string, string>): string {
+  let out = template
+  for (const [key, value] of Object.entries(values)) {
+    out = out.split(`{${key}}`).join(value)
+  }
+  return out
+}
 
 /**
  * 组装系统提示词。
@@ -988,16 +1081,25 @@ export { PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
  */
 export function buildSystemPrompt(): string {
   const rules = PROFILE_RULE_GROUPS.map(
-    (group) => `【${group.title}】\n${group.items.map((item) => `- ${item}`).join('\n')}`,
+    (group) =>
+      `${fill(PROMPT_GROUP_HEADING_TEMPLATE, { title: group.title })}\n${group.items
+        .map((item) => `- ${item}`)
+        .join('\n')}`,
   ).join('\n\n')
-  const sections = PROFILE_SECTIONS.map(
-    (section, i) => `${i + 1}. ${section.title}：${section.guide}`,
+  const sections = PROFILE_SECTIONS.map((section, i) =>
+    fill(PROMPT_SECTION_LINE_TEMPLATE, {
+      index: String(i + 1),
+      title: section.title,
+      guide: section.guide,
+    }),
   ).join('\n')
-  return [
-    PROMPT_ROLE,
-    rules,
-    `【输出结构】\n${PROMPT_OUTPUT_FORMAT}\n依次写出下列小节，标题一字不改：\n${sections}`,
-  ].join('\n\n')
+  const outputBlock = fill(PROMPT_OUTPUT_BLOCK_TEMPLATE, {
+    heading: PROMPT_OUTPUT_HEADING,
+    format: PROMPT_OUTPUT_FORMAT,
+    hint: PROMPT_SECTION_ORDER_HINT,
+    sections,
+  })
+  return [PROMPT_ROLE, rules, outputBlock].join('\n\n')
 }
 
 export const SYSTEM_PROMPT = buildSystemPrompt()
@@ -1006,7 +1108,7 @@ export const SYSTEM_PROMPT = buildSystemPrompt()
 export function buildProfileMessages(contextText: string): ChatMessage[] {
   return [
     { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content: `请依据以下资料解读卦象，写出人物画像。\n\n${contextText}` },
+    { role: 'user', content: `${PROFILE_REQUEST_INSTRUCTION}\n\n${contextText}` },
   ]
 }
 
@@ -1024,9 +1126,9 @@ export function buildFollowUpMessages(opts: {
     { role: 'system', content: SYSTEM_PROMPT },
     {
       role: 'user',
-      content: `以下是本次解读的资料，后续问题请基于它们作答。\n\n${opts.contextText}`,
+      content: `${FOLLOWUP_CONTEXT_INSTRUCTION}\n\n${opts.contextText}`,
     },
-    { role: 'user', content: `【已写画像】\n${opts.profileText}` },
+    { role: 'user', content: `${PROFILE_DRAFT_LABEL}\n${opts.profileText}` },
   ]
   messages.push(...opts.history)
   messages.push({ role: 'user', content: opts.question })
@@ -1034,10 +1136,11 @@ export function buildFollowUpMessages(opts: {
 }
 
 /**
- * 对话历史裁剪：一轮 = 一条 user + 一条 assistant。默认保留最近 8 轮。
+ * 对话历史裁剪：一轮 = 一条 user + 一条 assistant。默认上限 8 轮（16 条）。
  *
- * 先按条数从最旧处截断，再对齐轮边界：若保留段的首条是 assistant，
+ * 先按条数从最旧处截断，再对齐段首：若保留段的首条是 assistant，
  * 说明它对应的 user 问题已经被裁掉，丢弃这条，避免把无头的模型回答送进追问请求。
+ * 因此历史长度为奇数时，实际保留的是 7 个完整轮加 1 条未应答的 user 提问。
  */
 export function trimHistory(history: ChatMessage[], maxRounds = 8): ChatMessage[] {
   const maxMessages = maxRounds * 2

@@ -17,14 +17,31 @@ describe('画像结构文件', () => {
     ])
   })
 
-  it('每个小节都有稳定标识与写作要求', () => {
-    expect(PROFILE_SECTIONS.every((s) => s.key.length > 0)).toBe(true)
-    expect(PROFILE_SECTIONS.every((s) => s.guide.length > 0)).toBe(true)
+  it('标题顺序与定义顺序一致', () => {
+    expect(PROFILE_SECTION_TITLES).toEqual(PROFILE_SECTIONS.map((s) => s.title))
   })
 
-  it('小节标识不重复', () => {
-    const keys = PROFILE_SECTIONS.map((s) => s.key)
-    expect(new Set(keys).size).toBe(keys.length)
+  it('小节标识等于预期集合且互不重复', () => {
+    expect(PROFILE_SECTIONS.map((s) => s.key)).toEqual([
+      'summary',
+      'personality',
+      'strengths',
+      'challenges',
+      'career',
+      'relationship',
+      'body',
+      'direction',
+      'advice',
+    ])
+    expect(new Set(PROFILE_SECTIONS.map((s) => s.key)).size).toBe(PROFILE_SECTIONS.length)
+  })
+
+  it('每个小节的写作要求非空且互不相同', () => {
+    for (const section of PROFILE_SECTIONS) {
+      expect(typeof section.guide).toBe('string')
+      expect(section.guide.trim().length).toBeGreaterThan(0)
+    }
+    expect(new Set(PROFILE_SECTIONS.map((s) => s.guide)).size).toBe(PROFILE_SECTIONS.length)
   })
 })
 
@@ -33,7 +50,18 @@ describe('提示词规则文件', () => {
     expect(PROFILE_RULE_GROUPS.map((g) => g.title)).toEqual(['依据边界', '语气', '禁区'])
   })
 
-  it('每组都有条目', () => {
-    expect(PROFILE_RULE_GROUPS.every((g) => g.items.length > 0)).toBe(true)
+  it('每组条目都是非空字符串', () => {
+    for (const group of PROFILE_RULE_GROUPS) {
+      expect(group.items.length).toBeGreaterThan(0)
+      for (const item of group.items) {
+        expect(typeof item).toBe('string')
+        expect(item.trim().length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('规则条目互不重复', () => {
+    const items = PROFILE_RULE_GROUPS.flatMap((g) => g.items)
+    expect(new Set(items).size).toBe(items.length)
   })
 })

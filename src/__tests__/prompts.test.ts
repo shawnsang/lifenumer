@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from '../llm/profile/format'
 import { PROFILE_RULE_GROUPS } from '../llm/profile/rules'
 import { PROFILE_SECTIONS } from '../llm/profile/sections'
-import {
-  SYSTEM_PROMPT,
-  buildFollowUpMessages,
-  buildProfileMessages,
-  buildSystemPrompt,
-  trimHistory,
-} from '../llm/prompts'
+import { SYSTEM_PROMPT, buildFollowUpMessages, buildProfileMessages, trimHistory } from '../llm/prompts'
+// ?raw 导入拿到源码原文，用于「prompts.ts 不含硬编码文案」的源码级守卫
+import promptsSource from '../llm/prompts.ts?raw'
 
 describe('SYSTEM_PROMPT', () => {
-  it('包含角色与输出结构要求', () => {
-    expect(SYSTEM_PROMPT).toContain('生命数字解读顾问')
-    expect(SYSTEM_PROMPT).toContain('二级标题')
+  it('包含角色句与输出格式句', () => {
+    expect(SYSTEM_PROMPT).toContain(PROMPT_ROLE)
+    expect(SYSTEM_PROMPT).toContain(PROMPT_OUTPUT_FORMAT)
   })
 
   it('包含全部小节标题', () => {
@@ -29,9 +26,32 @@ describe('SYSTEM_PROMPT', () => {
     }
   })
 
-  it('提示词完全由数据文件拼装，不额外写死内容', () => {
-    expect(buildSystemPrompt()).toBe(SYSTEM_PROMPT)
-    expect(SYSTEM_PROMPT).toContain('不做医疗')
+  it('由数据文件拼装：角色句 + 每个规则分组 + 输出结构块', () => {
+    const blocks = SYSTEM_PROMPT.split('\n\n')
+    // 角色句 1 块 + 规则分组若干块 + 输出结构 1 块
+    expect(blocks).toHaveLength(PROFILE_RULE_GROUPS.length + 2)
+    expect(blocks[0]).toBe(PROMPT_ROLE)
+    for (const group of PROFILE_RULE_GROUPS) {
+      expect(blocks).toContain(`【${group.title}】\n${group.items.map((item) => `- ${item}`).join('\n')}`)
+    }
+    const sectionLines = PROFILE_SECTIONS.map((section, i) => `${i + 1}. ${section.title}：${section.guide}`)
+    expect(blocks[blocks.length - 1]).toContain(sectionLines.join('\n'))
+  })
+})
+
+describe('prompts.ts 只做拼接', () => {
+  it('源码里不出现数据文件里的任何内容字面量', () => {
+    const source = promptsSource
+    const literals = [
+      PROMPT_ROLE,
+      PROMPT_OUTPUT_FORMAT,
+      ...PROFILE_RULE_GROUPS.flatMap((group) => group.items),
+      ...PROFILE_SECTIONS.map((section) => section.title),
+      ...PROFILE_SECTIONS.map((section) => section.guide),
+    ]
+    for (const literal of literals) {
+      expect(source.includes(literal), `prompts.ts 不应出现内容字面量「${literal}」`).toBe(false)
+    }
   })
 })
 
@@ -46,15 +66,41 @@ describe('buildProfileMessages', () => {
 })
 
 describe('trimHistory', () => {
-  it('默认只保留最近 8 轮', () => {
-    // 24 条消息 = 12 轮，超过上限 8 轮（16 条），裁剪后保留最近 8 轮
-    const history = Array.from({ length: 24 }, (_, i) => ({
+  /** 造一段 user / assistant 交替的对话历史 */
+  function historyOf(length: number) {
+    return Array.from({ length }, (_, i) => ({
       role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
       content: `第${i}条`,
     }))
-    const trimmed = trimHistory(history)
+  }
+
+  it('默认只保留最近 8 轮', () => {
+    // 24 条 = 12 轮，超过默认上限 8 轮，裁剪后剩 16 条（8 轮）
+    const trimmed = trimHistory(historyOf(24))
     expect(trimmed).toHaveLength(16)
     expect(trimmed[0].content).toBe('第8条')
+    expect(trimmed[0].role).toBe('user')
+    expect(trimmed[15].role).toBe('assistant')
+  })
+
+  it('长度恰为上限时原样返回', () => {
+    const history = historyOf(16)
+    expect(trimHistory(history)).toEqual(history)
+  })
+
+  it('超过上限一条时裁剪，并对齐到轮边界', () => {
+    // 17 条：先按条数截出 16 条，段首条是 assistant（其 user 问题已被裁掉），再丢一条
+    const trimmed = trimHistory(historyOf(17))
+    expect(trimmed).toHaveLength(15)
+    expect(trimmed[0].role).toBe('user')
+    expect(trimmed[0].content).toBe('第2条')
+  })
+
+  it('奇数长度时保留段首条不是 assistant', () => {
+    const trimmed = trimHistory(historyOf(25))
+    expect(trimmed[0].role).not.toBe('assistant')
+    expect(trimmed[0].role).toBe('user')
+    expect(trimmed).toHaveLength(15)
   })
 
   it('历史为空时返回空数组', () => {

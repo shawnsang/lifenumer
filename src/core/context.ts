@@ -68,7 +68,7 @@ export function buildContextSections(input: ContextInput): ContextSection[] {
   const derivation = [
     `出生日期数字和：${result.digits.join('+')}=${result.sum}`,
     `先天数：${result.sum} ÷ 8 ${remainderText(result.sum)} → ${result.innate}`,
-    `归元：${rootChain(result.sum).join(' → ')} → ${result.root}`,
+    `归元：${rootChain(result.sum).join(' → ')}`,
     `后天数：${result.root} ÷ 8 ${remainderText(result.root)} → ${result.acquired}`,
     `组合数：${result.combined}`,
   ]

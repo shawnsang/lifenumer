@@ -80,7 +80,7 @@ describe('取象分类文件', () => {
     expect(x.directionEarlier.source).toBe('邵雍先天')
   })
 
-  it('维度标签表覆盖九个必显维度并带色', () => {
+  it('维度标签表覆盖十个必显维度并带色', () => {
     expect(XIANG_FIELD_LABELS.map((l) => l.key)).toEqual([
       'virtue',
       'element',

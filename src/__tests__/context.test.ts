@@ -45,7 +45,7 @@ describe('buildContextSections', () => {
     const body = buildContextSections(sample())[1].body
     expect(body).toContain('1+9+9+0+0+5+1+5=30')
     expect(body).toContain('先天数：30 ÷ 8 余 6 → 6')
-    expect(body).toContain('归元：30 → 3 → 3')
+    expect(body).toContain('归元：30 → 3')
     expect(body).toContain('后天数：3 ÷ 8 余 3 → 3')
     expect(body).toContain('组合数：63')
   })

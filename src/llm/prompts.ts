@@ -1,13 +1,8 @@
-import { PROFILE_RULE_GROUPS } from './profile/rules'
-import { PROFILE_SECTIONS } from './profile/sections'
+import { PROFILE_RULE_GROUPS, PROFILE_SECTIONS, PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
 import type { ChatMessage } from './types'
 
-/** 角色设定 */
-export const PROMPT_ROLE = '你是一位生命数字解读顾问，依据《周易·说卦传》的取象体系解读卦象。'
-
-/** 输出格式要求 */
-export const PROMPT_OUTPUT_FORMAT =
-  '用 Markdown 输出，固定用二级标题（## ）分节，每节写一到三句，大白话，不用堆砌术语。'
+// 角色句与格式句的内容在 profile/format.ts，这里只引用，不复制
+export { PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
 
 /**
  * 组装系统提示词。
@@ -63,10 +58,14 @@ export function buildFollowUpMessages(opts: {
 
 /**
  * 对话历史裁剪：一轮 = 一条 user + 一条 assistant。默认保留最近 8 轮。
- * 从最旧处整轮截断，不留半截问答。
+ *
+ * 先按条数从最旧处截断，再对齐轮边界：若保留段的首条是 assistant，
+ * 说明它对应的 user 问题已经被裁掉，丢弃这条，避免把无头的模型回答送进追问请求。
  */
 export function trimHistory(history: ChatMessage[], maxRounds = 8): ChatMessage[] {
   const maxMessages = maxRounds * 2
   if (history.length <= maxMessages) return history
-  return history.slice(history.length - maxMessages)
+  const kept = history.slice(history.length - maxMessages)
+  if (kept[0]?.role === 'assistant') return kept.slice(1)
+  return kept
 }

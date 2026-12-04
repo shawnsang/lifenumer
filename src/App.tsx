@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Home } from './ui/pages/Home'
+import { Report } from './ui/pages/Report'
 import { Settings } from './ui/pages/Settings'
 import { DEFAULT_THEME, type ThemeId } from './ui/theme/themes'
 import type { Birth } from './ui/types'
@@ -27,12 +28,11 @@ export default function App() {
 
   if (view === 'report' && birth) {
     return (
-      <main className="app">
-        <p>报告页将在下一个任务完成</p>
-        <button className="topbar-link" onClick={() => setView('home')}>
-          返回首页
-        </button>
-      </main>
+      <Report
+        birth={birth}
+        onBack={() => setView('home')}
+        onOpenSettings={() => setView('settings')}
+      />
     )
   }
 

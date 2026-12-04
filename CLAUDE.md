@@ -1,51 +1,47 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件为在此仓库工作时提供指引。
 
-## Project Type
+## 项目类型
 
-WeChat Mini Program (微信小程序) for calculating "Life Numbers" (生命数字) - a numerology system based on the I Ching bagua.
+生命数字本地应用：Tauri 2 + React 19 + TypeScript。输入出生日期与性别，本地计算生命数字与卦象，由大模型流式生成人物画像，支持对话式追问与 PDF 导出。
 
-## Development Commands
+支持平台：Windows、macOS、Android。iOS 暂不构建，代码不得写死平台。
+
+## 开发命令
 
 ```bash
-# WeChat DevTools - use the GUI application to preview and test
-# No npm build commands for the mini program itself
-
-# Install dependencies (for any future tooling)
-npm install
-
-# Lint (if ESLint is configured)
-npm run lint
+npm install          # 安装依赖
+npm test             # Vitest 单元测试
+npm run build        # 类型检查 + 前端构建
+npm run tauri dev    # 启动桌面应用（首次编译 Rust 需数分钟）
+npm run tauri build  # 打包桌面应用
+npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK）
 ```
 
-## Architecture
+## 架构
 
-### Life Number Calculation (Core Logic)
-Located in `utils/life-number.js`:
-1. Concatenate year + month + day into a date string
-2. Sum all digits
-3. **Innate number** (先天数字): `sum % 8`, treating 0 as 8
-4. **Acquired number** (后天数字): reduce sum to single digit, then `% 8`, treating 0 as 8
-5. **Combined number**: `${innate}${acquired}` (e.g., "54")
+### 计算与知识（src/core/，纯 TypeScript，可单测）
+- `life-number.ts` — 生命数字计算、日期校验、周岁年龄
+- `bagua.ts` — 八卦结构：数序、卦名、三爻
+- `xiang.ts` — 《说卦传》取象多维数据，每条带出处标注
+- `wuxing.ts` — 五行生克与体用关系
+- `hexagrams.ts` — 六十四卦：卦名、卦辞、大象传、现代意象
 
-### Page Flow
-- **`pages/index/index`** - Date input page. User selects birthdate, clicks calculate, navigates to result page with query parameters
-- **`pages/result/result`** - Results page. Reads `innate`, `acquired`, `combined` from URL options, fetches bagua info and interpretation data, displays with sharing capability
+### 界面（src/ui/）
+- `theme/` — 三套主题（宣纸墨色、玄黑夜金、青瓷淡彩）
+- `components/` — SVG 卦象组件
+- `pages/` — 首页、报告页、设置页
 
-### Data Utilities
-- **`utils/bagua.js`** - Maps numbers 1-8 to I Ching trigrams (乾兑離震巽坎艮坤) with element, nature, direction, color
-- **`utils/interpretations.js`** - Maps 64 combined numbers to interpretation content (core personality, traits, advice)
-- **`utils/life-number.js`** - Pure calculation function, no dependencies
+### 关键约定
+- 计算公式：先天数 = 出生日期各位数字之和 % 8（余 0 作 8）；后天数 = 数字和归元到个位后 % 8（余 0 作 8）；组合数 = 先天数与后天数拼接
+- 组合数解卦：先天数作下卦，后天数作上卦
+- 卦象一律用 SVG 线条绘制，不用 ☰ 这类字符
+- 取象数据只作大模型的知识底座，不在界面上展示
+- 不做年龄阶段模型（易经无据）
+- 不缓存测算结果与对话记录
 
-### Configuration
-- **`app.json`** - Mini program page registry and navigation bar styling
-- **`project.config.json`** - WeChat DevTools project configuration (appid, compileType, libVersion)
-- **`package.json`** - Contains Next.js dependencies but these are not used by the mini program itself
+## 设计文档
 
-## Key Implementation Details
-
-- Pages use `wx.navigateTo` with URL query parameters to pass calculation results
-- Both pages implement `onShareAppMessage` for WeChat sharing
-- `setTimeout` in index page simulates a 1-second calculation loading state
-- Bagua colors are stored as 8-character hex (RGBA format, e.g., `#eef0f4ff`)
+- `docs/superpowers/specs/2026-12-04-life-number-app-design.md` — 完整设计
+- `docs/superpowers/plans/` — 分阶段实施计划

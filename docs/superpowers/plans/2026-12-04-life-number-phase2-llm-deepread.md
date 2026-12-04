@@ -8,6 +8,8 @@
 
 **Tech Stack:** Tauri 2.13、React 19、TypeScript、Vite、Vitest、Rust 1.95；Rust 侧 `reqwest 0.12`（rustls-tls，ring 后端）、`futures-util 0.3`、`serde`/`serde_json`、`keyring 4.2`、`keyring-core 1.1`、`android-native-keyring-store 2.0`、`tauri-plugin-store 2.5.1`。
 
+> **修订记录（2026-12-04）**：按用户要求「取象信息、用户画像等分类保存到文件、以代码形式管理，不直接写进提示词」，原 Task 1（画像上下文与系统提示词）重写为 **Task 1：内容文件化与提示词组装**：取象数据按维度拆到 `src/core/xiang/` 下的分类文件，画像输出结构与写作规则落到 `src/llm/profile/`，`prompts.ts` 只做拼接。Task 2、Task 8 的接口说明同步补充，其余任务不变。
+
 ## Global Constraints
 
 以下要求来自设计文档 `docs/superpowers/specs/2026-12-04-life-number-app-design.md` 与阶段一收口结论，每个任务都隐含包含：
@@ -15,6 +17,7 @@
 - **计算公式（不得改动）**：先天数 = 出生日期各位数字之和 % 8，余 0 作 8；后天数 = 数字和反复相加到个位（归元数）后 % 8，余 0 作 8；组合数 = 先天数与后天数拼成的两位字符串；年龄 = 周岁，未过生日减 1。
 - **组合数解卦**：先天数作下卦（内卦），后天数作上卦（外卦）。
 - **取象数据只作大模型知识底座，绝对不在界面上展示**：阶段二界面依旧只允许出现卦名、卦象、五行，以及「基本信息 + 数字与卦象 + 画像正文」。方位、卦德、家庭、身体、动物、植物、时令、色、说卦传原文，只能出现在送给模型的上下文文本里，不得出现在任何 DOM 文本、`aria-label`、`title`、`placeholder` 里。`src/core/context.ts` 与 `src/llm/` 属模型侧，**不在**界面取象守卫的扫描范围内；`src/ui/` 全部在扫描范围内。
+- **内容文件化（用户明确要求）**：取象知识、画像输出结构、写作规则都要**分类保存到独立代码文件**里，以代码形式管理，方便以后持续优化、丰富、修改。提示词只允许由这些数据文件拼装而成，**不得把具体内容写死在提示词字符串或逻辑代码里**。拆成什么维度、放在哪个目录由 Task 1 决定，后续任务一律沿用，不得另起一套。
 - **不做年龄阶段模型**：年龄只作为事实交给模型与显示，不参与阶段划分。
 - **卦象一律用 SVG 线条绘制**，爻自下而上排列；禁止使用 ☰☱☲☳☴☵☶☷ 这类字符。
 - **字体栈**：`"Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif`。
@@ -76,285 +79,711 @@ android-native-keyring-store = "2.0"
 
 **Rust 的 `ChatMessage`** 定义在 `src-tauri/src/llm/request.rs`，字段 `role` / `content`，与前端 `src/llm/types.ts` 的 `ChatMessage` 一一对应。
 
+**前端内容文件（Task 1 建立，后续任务只读不改结构）**：
+
+| 文件 | 内容 | 谁可以改 |
+|---|---|---|
+| `src/core/xiang/types.ts` | `GuaXiang` 等四个类型 | 几乎不改 |
+| `src/core/xiang/sources.ts` | 三个出处常量 | 几乎不改 |
+| `src/core/xiang/labels.ts` | 取象维度的中文标签与顺序 | 加维度时改 |
+| `src/core/xiang/virtue.ts` 等十一个维度文件 | 每个维度一张表 + 出处 | 内容优化时改 |
+| `src/core/xiang/index.ts` | 组装 `XIANG` 与 `getXiang` | 几乎不改 |
+| `src/core/context-structure.ts` | 上下文七个小节标题 | 加小节时改 |
+| `src/llm/profile/sections.ts` | 画像九个小节的标题与写作要求 | 加节、改写法时改 |
+| `src/llm/profile/rules.ts` | 依据边界、语气、禁区等规则条目 | 改规则时改 |
+| `src/llm/prompts.ts` | **只做拼接**，不写具体内容 | 几乎不改 |
+
 ---
 
-### Task 1: 画像上下文与系统提示词
+### Task 1: 内容文件化与提示词组装
+
+**为什么是这个任务**：用户要求「取象信息、用户画像等分类保存到文件、以代码形式管理，方便以后不断优化、丰富、修改，不要直接写到提示词里造成臃肿」。本任务把阶段一遗留的 `src/core/xiang.ts` 单一大表拆成按维度分类的文件，把画像输出结构与写作规则抽成独立数据文件，`prompts.ts` 只负责拼接，不再把内容写死在字符串常量里。
 
 **Files:**
+- Delete: `src/core/xiang.ts`（改为目录，公开入口仍是 `src/core/xiang/index.ts`，既有 `import { getXiang } from '../core/xiang'` 不用改）
+- Create: `src/core/xiang/types.ts`
+- Create: `src/core/xiang/sources.ts`
+- Create: `src/core/xiang/labels.ts`
+- Create: `src/core/xiang/virtue.ts`
+- Create: `src/core/xiang/element.ts`
+- Create: `src/core/xiang/direction.ts`
+- Create: `src/core/xiang/family.ts`
+- Create: `src/core/xiang/body.ts`
+- Create: `src/core/xiang/animal.ts`
+- Create: `src/core/xiang/plant.ts`
+- Create: `src/core/xiang/season.ts`
+- Create: `src/core/xiang/color.ts`
+- Create: `src/core/xiang/quotes.ts`
+- Create: `src/core/xiang/index.ts`
+- Create: `src/core/context-structure.ts`
+- Create: `src/core/context.ts`
+- Create: `src/llm/profile/sections.ts`
+- Create: `src/llm/profile/rules.ts`
+- Create: `src/llm/profile/index.ts`
 - Create: `src/llm/types.ts`
 - Create: `src/llm/prompts.ts`
-- Create: `src/core/context.ts`
+- Create: `src/__tests__/xiang-files.test.ts`
+- Create: `src/__tests__/profile-content.test.ts`
 - Create: `src/__tests__/context.test.ts`
 - Create: `src/__tests__/prompts.test.ts`
 
 **Interfaces:**
-- Consumes: `src/core/life-number.ts` 的 `LifeNumberResult`（字段 `dateString / digits / sum / root / innate / acquired / combined`）、`src/core/xiang.ts` 的 `GuaXiang`、`src/core/wuxing.ts` 的 `WuxingRelation`、`src/core/hexagrams.ts` 的 `Hexagram`（阶段一已有）
+- Consumes: `src/core/life-number.ts` 的 `LifeNumberResult`、`src/core/wuxing.ts` 的 `Wuxing` 与 `WuxingRelation`、`src/core/hexagrams.ts` 的 `Hexagram`（阶段一已有）
 - Produces:
-  - `src/llm/types.ts`：`ChatRole = 'system' | 'user' | 'assistant'`；`ChatMessage { role: ChatRole; content: string }`；`AppSettings { baseUrl: string; model: string; theme: string }`；`ChatRequestPayload { requestId: string; messages: ChatMessage[]; model: string }`
+  - `src/core/xiang/types.ts`：`Source`、`XiangField`、`WuxingField`、`GuaXiang`（四个类型原样搬过来，字段与含义不变）
+  - `src/core/xiang/sources.ts`：`SOURCE_SHUO_GUA`、`SOURCE_HAN_DAI`、`SOURCE_SHAO_YONG` 三个出处常量
+  - `src/core/xiang/labels.ts`：`XiangFieldLabel { key: Exclude<keyof GuaXiang, 'quotes'>; label: string }`、`XIANG_FIELD_LABELS: XiangFieldLabel[]`
+  - `src/core/xiang/virtue.ts`：`VIRTUE: Record<number, string>`、`VIRTUE_SOURCE: Source`
+  - `src/core/xiang/element.ts`：`ELEMENT: Record<number, Wuxing>`、`ELEMENT_SOURCE: Source`
+  - `src/core/xiang/direction.ts`：`DIRECTION_LATER: Record<number, string>`、`DIRECTION_LATER_SOURCE: Source`、`DIRECTION_EARLIER: Record<number, string>`、`DIRECTION_EARLIER_SOURCE: Source`
+  - `src/core/xiang/family.ts`：`FAMILY: Record<number, string>`、`FAMILY_SOURCE: Source`
+  - `src/core/xiang/body.ts`：`BODY: Record<number, string>`、`BODY_SOURCE: Source`
+  - `src/core/xiang/animal.ts`：`ANIMAL: Record<number, string>`、`ANIMAL_SOURCE: Source`
+  - `src/core/xiang/plant.ts`：`PLANT: Record<number, string>`、`PLANT_SOURCE: Source`
+  - `src/core/xiang/season.ts`：`SEASON: Record<number, string>`、`SEASON_SOURCE: Source`
+  - `src/core/xiang/color.ts`：`COLOR: Record<number, string | null>`、`COLOR_SOURCE: Source`
+  - `src/core/xiang/quotes.ts`：`QUOTES: Record<number, string[]>`
+  - `src/core/xiang/index.ts`：`XIANG: Record<number, GuaXiang>`、`getXiang(n: number): GuaXiang`，并重新导出上面四个类型
+  - `src/core/context-structure.ts`：`CONTEXT_SECTION: { basic; derivation; innate; acquired; relation; combined; quotes }`（七个上下文小节的标题数据）
   - `src/core/context.ts`：`ContextInput`、`ContextSection { title: string; body: string }`、`buildContextSections(input: ContextInput): ContextSection[]`、`buildProfileContext(input: ContextInput): string`
-  - `src/llm/prompts.ts`：`SYSTEM_PROMPT: string`、`buildProfileMessages(contextText: string): ChatMessage[]`、`buildFollowUpMessages(opts: { contextText: string; profileText: string; history: ChatMessage[]; question: string }): ChatMessage[]`、`trimHistory(history: ChatMessage[], maxRounds?: number): ChatMessage[]`
+  - `src/llm/profile/sections.ts`：`ProfileSectionDef { key: string; title: string; guide: string }`、`PROFILE_SECTIONS: ProfileSectionDef[]`、`PROFILE_SECTION_TITLES: string[]`
+  - `src/llm/profile/rules.ts`：`ProfileRuleGroup { title: string; items: string[] }`、`PROFILE_RULE_GROUPS: ProfileRuleGroup[]`
+  - `src/llm/profile/index.ts`：重新导出上面两个模块
+  - `src/llm/types.ts`：`ChatRole`、`ChatMessage`、`AppSettings`、`ChatRequestPayload`
+  - `src/llm/prompts.ts`：`PROMPT_ROLE: string`、`PROMPT_OUTPUT_FORMAT: string`、`buildSystemPrompt(): string`、`SYSTEM_PROMPT: string`、`buildProfileMessages(contextText: string): ChatMessage[]`、`buildFollowUpMessages(opts): ChatMessage[]`、`trimHistory(history: ChatMessage[], maxRounds?: number): ChatMessage[]`
 
-- [ ] **Step 1: 写失败测试 `src/__tests__/context.test.ts`**
+**基线说明**：仓库里已经有一版按旧结构写的 `src/core/context.ts`、`src/llm/types.ts`、`src/llm/prompts.ts` 与两个测试文件。本任务是在它们之上做重构：内容搬到数据文件，`prompts.ts` 只留拼接逻辑。既有测试 `src/__tests__/xiang.test.ts`、`src/__tests__/xiang-golden.test.ts`、`src/__tests__/report-render.test.tsx` 必须继续通过。
+
+- [ ] **Step 1: 写失败测试 `src/__tests__/xiang-files.test.ts`**
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { calculateLifeNumber } from '../core/life-number'
-import { getXiang } from '../core/xiang'
-import { relationOf } from '../core/wuxing'
-import { getHexagramByCombined } from '../core/hexagrams'
-import { buildContextSections, buildProfileContext } from '../core/context'
+import { getXiang, XIANG } from '../core/xiang'
+import { VIRTUE } from '../core/xiang/virtue'
+import { ELEMENT } from '../core/xiang/element'
+import { DIRECTION_EARLIER, DIRECTION_LATER } from '../core/xiang/direction'
+import { FAMILY } from '../core/xiang/family'
+import { BODY } from '../core/xiang/body'
+import { ANIMAL } from '../core/xiang/animal'
+import { PLANT } from '../core/xiang/plant'
+import { SEASON } from '../core/xiang/season'
+import { COLOR } from '../core/xiang/color'
+import { QUOTES } from '../core/xiang/quotes'
+import { XIANG_FIELD_LABELS } from '../core/xiang/labels'
 
-function sample() {
-  const result = calculateLifeNumber(1990, 5, 15)
-  const innate = getXiang(result.innate)
-  const acquired = getXiang(result.acquired)
-  return {
-    result,
-    age: 36,
-    gender: '女' as const,
-    innateXiang: innate,
-    acquiredXiang: acquired,
-    relation: relationOf(innate.element.value, acquired.element.value),
-    hexagram: getHexagramByCombined(result.combined),
+/** 拆分前的八卦取象真值：拆文件只能改结构，不能改内容 */
+const TRUTH: Record<
+  number,
+  {
+    virtue: string
+    element: string
+    later: string
+    earlier: string
+    family: string
+    body: string
+    animal: string
+    plant: string
+    season: string
+    color: string | null
   }
+> = {
+  1: { virtue: '健', element: '金', later: '西北', earlier: '南', family: '父', body: '首', animal: '马', plant: '木果', season: '立冬', color: '大赤' },
+  2: { virtue: '悦', element: '金', later: '正西', earlier: '东南', family: '少女', body: '口', animal: '羊', plant: '泽、巫、口舌', season: '秋分', color: null },
+  3: { virtue: '丽', element: '火', later: '正南', earlier: '正东', family: '中女', body: '目', animal: '雉、鳖、蟹、龟', plant: '科上槁', season: '夏至', color: null },
+  4: { virtue: '动', element: '木', later: '正东', earlier: '东北', family: '长男', body: '足', animal: '龙', plant: '苍筤竹、萑苇', season: '春分', color: '玄黄' },
+  5: { virtue: '入', element: '木', later: '东南', earlier: '西南', family: '长女', body: '股', animal: '鸡', plant: '木', season: '立夏', color: '白' },
+  6: { virtue: '陷', element: '水', later: '正北', earlier: '正西', family: '中男', body: '耳', animal: '豕', plant: '沟渎、弓轮', season: '冬至', color: '赤' },
+  7: { virtue: '止', element: '土', later: '东北', earlier: '西北', family: '少男', body: '手', animal: '狗、鼠', plant: '果蓏、坚多节之木', season: '立春', color: null },
+  8: { virtue: '顺', element: '土', later: '西南', earlier: '正北', family: '母', body: '腹', animal: '牛', plant: '布、釜、大舆', season: '立秋', color: '黑' },
 }
 
-describe('buildContextSections', () => {
-  it('包含设计文档第 6.1 节要求的七个小节', () => {
-    const titles = buildContextSections(sample()).map((s) => s.title)
-    expect(titles).toEqual([
-      '基本事实',
-      '推演',
-      '先天卦',
-      '后天卦',
-      '体用关系',
-      '组合卦',
-      '取象原文',
+describe('取象分类文件', () => {
+  it('八卦十个维度的值与拆分前完全一致', () => {
+    for (let n = 1; n <= 8; n += 1) {
+      const t = TRUTH[n]
+      const x = getXiang(n)
+      expect(x.virtue.value).toBe(t.virtue)
+      expect(x.element.value).toBe(t.element)
+      expect(x.directionLater.value).toBe(t.later)
+      expect(x.directionEarlier.value).toBe(t.earlier)
+      expect(x.family.value).toBe(t.family)
+      expect(x.body.value).toBe(t.body)
+      expect(x.animal.value).toBe(t.animal)
+      expect(x.plant.value).toBe(t.plant)
+      expect(x.season.value).toBe(t.season)
+      expect(x.color === null ? null : x.color.value).toBe(t.color)
+    }
+  })
+
+  it('每个维度文件独立导出自己的数据', () => {
+    expect(VIRTUE[1]).toBe('健')
+    expect(ELEMENT[6]).toBe('水')
+    expect(DIRECTION_LATER[3]).toBe('正南')
+    expect(DIRECTION_EARLIER[1]).toBe('南')
+    expect(FAMILY[8]).toBe('母')
+    expect(BODY[4]).toBe('足')
+    expect(ANIMAL[4]).toBe('龙')
+    expect(PLANT[3]).toBe('科上槁')
+    expect(SEASON[2]).toBe('秋分')
+    expect(COLOR[2]).toBeNull()
+    expect(QUOTES[1]).toHaveLength(5)
+  })
+
+  it('组装后各维度出处标注正确', () => {
+    const x = getXiang(1)
+    expect(x.virtue.source).toBe('说卦传')
+    expect(x.family.source).toBe('说卦传')
+    expect(x.body.source).toBe('说卦传')
+    expect(x.element.source).toBe('汉代象数')
+    expect(x.season.source).toBe('汉代象数')
+    expect(x.directionEarlier.source).toBe('邵雍先天')
+  })
+
+  it('维度标签表覆盖九个必显维度并带色', () => {
+    expect(XIANG_FIELD_LABELS.map((l) => l.key)).toEqual([
+      'virtue',
+      'element',
+      'directionLater',
+      'directionEarlier',
+      'family',
+      'body',
+      'animal',
+      'plant',
+      'season',
+      'color',
     ])
   })
 
-  it('基本事实含出生日期、性别与周岁年龄', () => {
-    const body = buildContextSections(sample())[0].body
-    expect(body).toContain('1990年5月15日')
-    expect(body).toContain('女')
-    expect(body).toContain('36')
+  it('越界取象抛错', () => {
+    expect(() => getXiang(9)).toThrow()
   })
 
-  it('推演含数字和、先天数、归元、后天数与组合数', () => {
-    const body = buildContextSections(sample())[1].body
-    expect(body).toContain('1+9+9+0+0+5+1+5=30')
-    expect(body).toContain('先天数：30 ÷ 8 余 6 → 6')
-    expect(body).toContain('归元：30 → 3 → 3')
-    expect(body).toContain('后天数：3 ÷ 8 余 3 → 3')
-    expect(body).toContain('组合数：63')
-  })
-
-  it('先天卦小节逐项带出处标注', () => {
-    const body = buildContextSections(sample())[2].body
-    expect(body).toContain('卦德：陷（说卦传）')
-    expect(body).toContain('五行：水（汉代象数）')
-    expect(body).toContain('先天方位：正西（邵雍先天）')
-    expect(body).toContain('时令：冬至（汉代象数）')
-  })
-
-  it('说卦传未给颜色的卦不出现色行', () => {
-    const base = sample()
-    const body = buildContextSections({
-      ...base,
-      innateXiang: { ...base.innateXiang, color: null },
-    })[2].body
-    expect(body).not.toContain('色：')
-  })
-
-  it('体用关系小节写明关系类型与含义', () => {
-    const body = buildContextSections(sample())[4].body
-    expect(body).toContain('水克火（体克用）')
-  })
-
-  it('组合卦小节含卦名、卦辞与大象传', () => {
-    const body = buildContextSections(sample())[5].body
-    expect(body).toContain('火水未济')
-    expect(body.length).toBeGreaterThan(30)
-  })
-
-  it('取象原文小节收录两卦的说卦传条目', () => {
-    const base = sample()
-    const body = buildContextSections(base)[6].body
-    expect(body).toContain('说卦传')
-    expect(body).toContain(base.innateXiang.quotes[0])
-    expect(body).toContain(base.acquiredXiang.quotes[0])
-  })
-})
-
-describe('buildProfileContext', () => {
-  it('把七个小节拼成一段文本，标题带方括号', () => {
-    const text = buildProfileContext(sample())
-    expect(text).toContain('【基本事实】')
-    expect(text).toContain('【取象原文】')
-    expect(text.split('\n\n')).toHaveLength(7)
+  it('八卦齐全', () => {
+    expect(Object.keys(XIANG)).toHaveLength(8)
   })
 })
 ```
 
 - [ ] **Step 2: 跑测试确认失败**
 
-Run: `npx vitest run src/__tests__/context.test.ts`
-Expected: FAIL，报 `Failed to resolve import "../core/context"`
+Run: `npx vitest run src/__tests__/xiang-files.test.ts`
+Expected: FAIL，报 `Failed to resolve import "../core/xiang/virtue"`
 
-- [ ] **Step 3: 实现 `src/llm/types.ts`**
+- [ ] **Step 3: 实现 `src/core/xiang/` 分类文件**
+
+`src/core/xiang/types.ts`：
 
 ```ts
-export type ChatRole = 'system' | 'user' | 'assistant'
+import type { Wuxing } from '../wuxing'
 
-export interface ChatMessage {
-  role: ChatRole
-  content: string
+/** 出处标注：说卦传原文、汉代象数、邵雍先天图 */
+export type Source = '说卦传' | '汉代象数' | '邵雍先天'
+
+export interface XiangField {
+  value: string
+  source: Source
 }
 
-/** 非敏感配置：接口地址、模型名、主题，持久化在应用配置存储里 */
-export interface AppSettings {
-  baseUrl: string
-  model: string
-  theme: string
+/** 五行字段：取值收紧为 Wuxing 联合类型，写错在编译期报错 */
+export interface WuxingField {
+  value: Wuxing
+  source: Source
 }
 
-/** 一次流式请求的载荷；requestId 由前端生成 */
-export interface ChatRequestPayload {
-  requestId: string
-  messages: ChatMessage[]
-  model: string
+export interface GuaXiang {
+  /** 卦德 */
+  virtue: XiangField
+  /** 五行 */
+  element: WuxingField
+  /** 后天方位（文王八卦） */
+  directionLater: XiangField
+  /** 先天方位（邵雍先天图） */
+  directionEarlier: XiangField
+  /** 家庭角色 */
+  family: XiangField
+  /** 身体部位 */
+  body: XiangField
+  /** 动物 */
+  animal: XiangField
+  /** 植物与物 */
+  plant: XiangField
+  /** 时令 */
+  season: XiangField
+  /** 颜色，说卦传未给则为空 */
+  color: XiangField | null
+  /** 说卦传原文 */
+  quotes: string[]
 }
 ```
 
-- [ ] **Step 4: 实现 `src/core/context.ts`**
+`src/core/xiang/sources.ts`：
 
 ```ts
-import type { LifeNumberResult } from './life-number'
-import type { GuaXiang } from './xiang'
-import type { WuxingRelation } from './wuxing'
-import type { Hexagram } from './hexagrams'
+import type { Source } from './types'
 
-export interface ContextInput {
-  result: LifeNumberResult
-  age: number
-  gender: '男' | '女'
-  innateXiang: GuaXiang
-  acquiredXiang: GuaXiang
-  relation: WuxingRelation
-  hexagram: Hexagram
+/** 《说卦传》原文 */
+export const SOURCE_SHUO_GUA: Source = '说卦传'
+/** 汉代象数（卦气说）：五行与节气出自此处，非《说卦传》原文 */
+export const SOURCE_HAN_DAI: Source = '汉代象数'
+/** 北宋邵雍先天图所定的先天方位，非伏羲所定 */
+export const SOURCE_SHAO_YONG: Source = '邵雍先天'
+```
+
+`src/core/xiang/labels.ts`：
+
+```ts
+import type { GuaXiang } from './types'
+
+/** 取象维度键：不含原文列表（原文单独成节，不进维度表） */
+export type XiangFieldKey = Exclude<keyof GuaXiang, 'quotes'>
+
+export interface XiangFieldLabel {
+  key: XiangFieldKey
+  label: string
 }
 
-export interface ContextSection {
-  title: string
-  body: string
+/**
+ * 取象维度在送给模型的上下文里的中文标签与顺序。
+ * 以后增删维度，只改这个数组，context.ts 的组装会自动跟上。
+ */
+export const XIANG_FIELD_LABELS: XiangFieldLabel[] = [
+  { key: 'virtue', label: '卦德' },
+  { key: 'element', label: '五行' },
+  { key: 'directionLater', label: '后天方位' },
+  { key: 'directionEarlier', label: '先天方位' },
+  { key: 'family', label: '家庭' },
+  { key: 'body', label: '身体' },
+  { key: 'animal', label: '动物' },
+  { key: 'plant', label: '植物与物' },
+  { key: 'season', label: '时令' },
+  { key: 'color', label: '色' },
+]
+```
+
+`src/core/xiang/virtue.ts`：
+
+```ts
+import { SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+export const VIRTUE_SOURCE: Source = SOURCE_SHUO_GUA
+
+/** 卦德：乾健、兑悦、离丽、震动、巽入、坎陷、艮止、坤顺 */
+export const VIRTUE: Record<number, string> = Object.freeze({
+  1: '健',
+  2: '悦',
+  3: '丽',
+  4: '动',
+  5: '入',
+  6: '陷',
+  7: '止',
+  8: '顺',
+})
+```
+
+`src/core/xiang/element.ts`：
+
+```ts
+import type { Wuxing } from '../wuxing'
+import { SOURCE_HAN_DAI } from './sources'
+import type { Source } from './types'
+
+/** 五行出自汉代卦气说，非《说卦传》原文 */
+export const ELEMENT_SOURCE: Source = SOURCE_HAN_DAI
+
+export const ELEMENT: Record<number, Wuxing> = Object.freeze({
+  1: '金',
+  2: '金',
+  3: '火',
+  4: '木',
+  5: '木',
+  6: '水',
+  7: '土',
+  8: '土',
+})
+```
+
+`src/core/xiang/direction.ts`：
+
+```ts
+import { SOURCE_SHAO_YONG, SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+/** 后天方位（文王八卦）：依《说卦传》第五章，个别方位据孔颖达疏与郑玄注补全 */
+export const DIRECTION_LATER_SOURCE: Source = SOURCE_SHUO_GUA
+/** 先天方位出自北宋邵雍先天图，非伏羲所定 */
+export const DIRECTION_EARLIER_SOURCE: Source = SOURCE_SHAO_YONG
+
+export const DIRECTION_LATER: Record<number, string> = Object.freeze({
+  1: '西北',
+  2: '正西',
+  3: '正南',
+  4: '正东',
+  5: '东南',
+  6: '正北',
+  7: '东北',
+  8: '西南',
+})
+
+export const DIRECTION_EARLIER: Record<number, string> = Object.freeze({
+  1: '南',
+  2: '东南',
+  3: '正东',
+  4: '东北',
+  5: '西南',
+  6: '正西',
+  7: '西北',
+  8: '正北',
+})
+```
+
+`src/core/xiang/family.ts`：
+
+```ts
+import { SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+export const FAMILY_SOURCE: Source = SOURCE_SHUO_GUA
+
+/** 家庭角色 */
+export const FAMILY: Record<number, string> = Object.freeze({
+  1: '父',
+  2: '少女',
+  3: '中女',
+  4: '长男',
+  5: '长女',
+  6: '中男',
+  7: '少男',
+  8: '母',
+})
+```
+
+`src/core/xiang/body.ts`：
+
+```ts
+import { SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+export const BODY_SOURCE: Source = SOURCE_SHUO_GUA
+
+/** 身体部位 */
+export const BODY: Record<number, string> = Object.freeze({
+  1: '首',
+  2: '口',
+  3: '目',
+  4: '足',
+  5: '股',
+  6: '耳',
+  7: '手',
+  8: '腹',
+})
+```
+
+`src/core/xiang/animal.ts`：
+
+```ts
+import { SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+export const ANIMAL_SOURCE: Source = SOURCE_SHUO_GUA
+
+/** 动物 */
+export const ANIMAL: Record<number, string> = Object.freeze({
+  1: '马',
+  2: '羊',
+  3: '雉、鳖、蟹、龟',
+  4: '龙',
+  5: '鸡',
+  6: '豕',
+  7: '狗、鼠',
+  8: '牛',
+})
+```
+
+`src/core/xiang/plant.ts`：
+
+```ts
+import { SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+export const PLANT_SOURCE: Source = SOURCE_SHUO_GUA
+
+/** 植物与物：「果蓏」据《周易正义》本，ctext 系本作「果苽」 */
+export const PLANT: Record<number, string> = Object.freeze({
+  1: '木果',
+  2: '泽、巫、口舌',
+  3: '科上槁',
+  4: '苍筤竹、萑苇',
+  5: '木',
+  6: '沟渎、弓轮',
+  7: '果蓏、坚多节之木',
+  8: '布、釜、大舆',
+})
+```
+
+`src/core/xiang/season.ts`：
+
+```ts
+import { SOURCE_HAN_DAI } from './sources'
+import type { Source } from './types'
+
+/** 节气配属出自汉代卦气说，非《说卦传》原文 */
+export const SEASON_SOURCE: Source = SOURCE_HAN_DAI
+
+export const SEASON: Record<number, string> = Object.freeze({
+  1: '立冬',
+  2: '秋分',
+  3: '夏至',
+  4: '春分',
+  5: '立夏',
+  6: '冬至',
+  7: '立春',
+  8: '立秋',
+})
+```
+
+`src/core/xiang/color.ts`：
+
+```ts
+import { SOURCE_SHUO_GUA } from './sources'
+import type { Source } from './types'
+
+export const COLOR_SOURCE: Source = SOURCE_SHUO_GUA
+
+/** 颜色：《说卦传》未给色的卦记 null */
+export const COLOR: Record<number, string | null> = Object.freeze({
+  1: '大赤',
+  2: null,
+  3: null,
+  4: '玄黄',
+  5: '白',
+  6: '赤',
+  7: null,
+  8: '黑',
+})
+```
+
+`src/core/xiang/quotes.ts`：
+
+```ts
+/**
+ * 《说卦传》原文条目。每卦五条：卦德、象列举、身体、动物、家人关系。
+ *
+ * 底本与用字说明：
+ * 1. 引述文本做了「於 → 于」的规范化，底本自身用字不统一，本表统一取「于」，
+ *    只动这一个字，不改其余字词与语序；
+ * 2. 后天方位取通行文王八卦方位用语，与原文「震东方也」等表述用字不同，
+ *    属归并后的规范写法；
+ * 3. 「果蓏」取《周易正义》本用字，ctext 系本作「果苽」，两处并存；
+ * 4. 兑的「正西」出自孔颖达疏，坤的方位据郑玄注「坤不言方者」与后天卦位框架补全。
+ */
+export const QUOTES: Record<number, string[]> = Object.freeze({
+  1: [
+    '乾，健也。',
+    '乾为天、为圜、为君、为父、为玉、为金、为寒、为冰、为大赤、为良马、为老马、为瘠马、为驳马、为木果。',
+    '乾为首。',
+    '乾为马。',
+    '乾天也，故称乎父。',
+  ],
+  2: [
+    '兑，说也。',
+    '兑为泽、为少女、为巫、为口舌、为毁折、为附决。其于地也，为刚卤。为妾、为羊。',
+    '兑为口。',
+    '兑为羊。',
+    '兑三索而得女，故谓之少女。',
+  ],
+  3: [
+    '离，丽也。',
+    '离为火、为日、为电、为中女、为甲胄、为戈兵。其于人也，为大腹，为乾卦。为鳖、为蟹、为蠃、为蚌、为龟。其于木也，为科上槁。',
+    '离为目。',
+    '离为雉。',
+    '离再索而得女，故谓之中女。',
+  ],
+  4: [
+    '震，动也。',
+    '震为雷、为龙、为玄黄、为敷、为大涂、为长子、为决躁、为苍筤竹、为萑苇。',
+    '震为足。',
+    '震为龙。',
+    '震一索而得男，故谓之长男。',
+  ],
+  5: [
+    '巽，入也。',
+    '巽为木、为风、为长女、为绳直、为工、为白、为长、为高、为进退、为不果、为臭。',
+    '巽为股。',
+    '巽为鸡。',
+    '巽一索而得女，故谓之长女。',
+  ],
+  6: [
+    '坎，陷也。',
+    '坎为水、为沟渎、为隐伏、为矫輮、为弓轮。其于人也，为加忧、为心病、为耳痛、为血卦、为赤。',
+    '坎为耳。',
+    '坎为豕。',
+    '坎再索而得男，故谓之中男。',
+  ],
+  7: [
+    '艮，止也。',
+    '艮为山、为径路、为小石、为门阙、为果蓏、为阍寺、为指、为狗、为鼠、为黔喙之属。其于木也，为坚多节。',
+    '艮为手。',
+    '艮为狗。',
+    '艮三索而得男，故谓之少男。',
+  ],
+  8: [
+    '坤，顺也。',
+    '坤为地、为母、为布、为釜、为吝啬、为均、为子母牛、为大舆、为文、为众、为柄、其于地也为黑。',
+    '坤为腹。',
+    '坤为牛。',
+    '坤地也，故称乎母。',
+  ],
+})
+```
+
+`src/core/xiang/index.ts`：
+
+```ts
+import { ANIMAL, ANIMAL_SOURCE } from './animal'
+import { BODY, BODY_SOURCE } from './body'
+import { COLOR, COLOR_SOURCE } from './color'
+import { DIRECTION_EARLIER, DIRECTION_EARLIER_SOURCE, DIRECTION_LATER, DIRECTION_LATER_SOURCE } from './direction'
+import { ELEMENT, ELEMENT_SOURCE } from './element'
+import { FAMILY, FAMILY_SOURCE } from './family'
+import { PLANT, PLANT_SOURCE } from './plant'
+import { QUOTES } from './quotes'
+import { SEASON, SEASON_SOURCE } from './season'
+import { VIRTUE, VIRTUE_SOURCE } from './virtue'
+import type { GuaXiang, Source, XiangField, WuxingField } from './types'
+
+export type { GuaXiang, Source, XiangField, WuxingField } from './types'
+
+function field(value: string, source: Source): XiangField {
+  return { value, source }
 }
 
-/** 各位数字相加的展示链：30 → 3 */
-function rootChain(n: number): number[] {
-  const chain = [n]
-  let v = n
-  while (v >= 10) {
-    v = String(v)
-      .split('')
-      .reduce((acc, d) => acc + Number(d), 0)
-    chain.push(v)
+function buildGuaXiang(n: number): GuaXiang {
+  const colorValue = COLOR[n]
+  return {
+    virtue: field(VIRTUE[n], VIRTUE_SOURCE),
+    element: { value: ELEMENT[n], source: ELEMENT_SOURCE } satisfies WuxingField,
+    directionLater: field(DIRECTION_LATER[n], DIRECTION_LATER_SOURCE),
+    directionEarlier: field(DIRECTION_EARLIER[n], DIRECTION_EARLIER_SOURCE),
+    family: field(FAMILY[n], FAMILY_SOURCE),
+    body: field(BODY[n], BODY_SOURCE),
+    animal: field(ANIMAL[n], ANIMAL_SOURCE),
+    plant: field(PLANT[n], PLANT_SOURCE),
+    season: field(SEASON[n], SEASON_SOURCE),
+    color: colorValue === null ? null : field(colorValue, COLOR_SOURCE),
+    quotes: [...QUOTES[n]],
   }
-  return chain
 }
 
-/** 除 8 的余数文案：余 0 时说明「余 0 作 8」 */
-function remainderText(n: number): string {
-  const r = n % 8
-  return r === 0 ? '余 0 作 8' : `余 ${r}`
-}
+/**
+ * 《说卦传》取象总表。内容分文件维护，这里只做组装：
+ * 卦德在 virtue.ts、五行在 element.ts、方位在 direction.ts，以此类推。
+ */
+export const XIANG: Record<number, GuaXiang> = Object.freeze({
+  1: buildGuaXiang(1),
+  2: buildGuaXiang(2),
+  3: buildGuaXiang(3),
+  4: buildGuaXiang(4),
+  5: buildGuaXiang(5),
+  6: buildGuaXiang(6),
+  7: buildGuaXiang(7),
+  8: buildGuaXiang(8),
+})
 
-/** 取象逐项文本，每项带出处标注 */
-function xiangBody(x: GuaXiang): string {
-  const lines = [
-    `卦德：${x.virtue.value}（${x.virtue.source}）`,
-    `五行：${x.element.value}（${x.element.source}）`,
-    `后天方位：${x.directionLater.value}（${x.directionLater.source}）`,
-    `先天方位：${x.directionEarlier.value}（${x.directionEarlier.source}）`,
-    `家庭：${x.family.value}（${x.family.source}）`,
-    `身体：${x.body.value}（${x.body.source}）`,
-    `动物：${x.animal.value}（${x.animal.source}）`,
-    `植物与物：${x.plant.value}（${x.plant.source}）`,
-    `时令：${x.season.value}（${x.season.source}）`,
-  ]
-  if (x.color) {
-    lines.push(`色：${x.color.value}（${x.color.source}）`)
-  }
-  return lines.join('\n')
-}
-
-export function buildContextSections(input: ContextInput): ContextSection[] {
-  const { result, age, gender, innateXiang, acquiredXiang, relation, hexagram } = input
-  const year = Number(result.dateString.slice(0, 4))
-  const month = Number(result.dateString.slice(4, 6))
-  const day = Number(result.dateString.slice(6, 8))
-
-  const basic = [
-    `出生日期：${year}年${month}月${day}日`,
-    `性别：${gender}`,
-    `周岁年龄：${age}`,
-  ]
-
-  const derivation = [
-    `出生日期数字和：${result.digits.join('+')}=${result.sum}`,
-    `先天数：${result.sum} ÷ 8 ${remainderText(result.sum)} → ${result.innate}`,
-    `归元：${rootChain(result.sum).join(' → ')}`,
-    `后天数：${result.root} ÷ 8 ${remainderText(result.root)} → ${result.acquired}`,
-    `组合数：${result.combined}`,
-  ]
-
-  const combined = [
-    `卦名：${hexagram.name}`,
-    `卦辞：${hexagram.judgment}`,
-    `大象传：${hexagram.image}`,
-    `现代意象：${hexagram.modern}`,
-  ]
-
-  const quotes = [
-    `先天卦 ${innateXiang.quotes.join('\n')}`,
-    `后天卦 ${acquiredXiang.quotes.join('\n')}`,
-  ]
-
-  return [
-    { title: '基本事实', body: basic.join('\n') },
-    { title: '推演', body: derivation.join('\n') },
-    { title: '先天卦', body: xiangBody(innateXiang) },
-    { title: '后天卦', body: xiangBody(acquiredXiang) },
-    { title: '体用关系', body: `${relation.wuxingText}（${relation.relation}）：${relation.meaning}` },
-    { title: '组合卦', body: combined.join('\n') },
-    { title: '取象原文', body: quotes.join('\n') },
-  ]
-}
-
-/** 拼成送给模型的完整上下文文本 */
-export function buildProfileContext(input: ContextInput): string {
-  return buildContextSections(input)
-    .map((s) => `【${s.title}】\n${s.body}`)
-    .join('\n\n')
+export function getXiang(n: number): GuaXiang {
+  const x = XIANG[n]
+  if (!x) throw new Error(`卦数必须在 1–8 之间，收到 ${n}`)
+  return x
 }
 ```
 
-- [ ] **Step 5: 跑测试确认通过**
+然后删除 `src/core/xiang.ts`（`git rm src/core/xiang.ts`）。
 
-Run: `npx vitest run src/__tests__/context.test.ts`
-Expected: PASS（10 个用例）
+- [ ] **Step 4: 跑测试确认通过**
+
+Run: `npx vitest run src/__tests__/xiang-files.test.ts src/__tests__/xiang.test.ts src/__tests__/xiang-golden.test.ts src/__tests__/report-render.test.tsx`
+Expected: PASS（既有取象测试全部仍通过，说明只改了结构没改内容）
+
+- [ ] **Step 5: 写失败测试 `src/__tests__/profile-content.test.ts`**
+
+```ts
+import { describe, expect, it } from 'vitest'
+import { PROFILE_RULE_GROUPS } from '../llm/profile/rules'
+import { PROFILE_SECTIONS, PROFILE_SECTION_TITLES } from '../llm/profile/sections'
+
+describe('画像结构文件', () => {
+  it('小节标题与顺序固定', () => {
+    expect(PROFILE_SECTION_TITLES).toEqual([
+      '一句话画像',
+      '核心性格',
+      '优势',
+      '挑战',
+      '事业',
+      '感情与家庭',
+      '身体',
+      '方位与时令',
+      '当下建议',
+    ])
+  })
+
+  it('每个小节都有稳定标识与写作要求', () => {
+    expect(PROFILE_SECTIONS.every((s) => s.key.length > 0)).toBe(true)
+    expect(PROFILE_SECTIONS.every((s) => s.guide.length > 0)).toBe(true)
+  })
+
+  it('小节标识不重复', () => {
+    const keys = PROFILE_SECTIONS.map((s) => s.key)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('提示词规则文件', () => {
+  it('按依据边界、语气、禁区分组', () => {
+    expect(PROFILE_RULE_GROUPS.map((g) => g.title)).toEqual(['依据边界', '语气', '禁区'])
+  })
+
+  it('每组都有条目', () => {
+    expect(PROFILE_RULE_GROUPS.every((g) => g.items.length > 0)).toBe(true)
+  })
+})
+```
 
 - [ ] **Step 6: 写失败测试 `src/__tests__/prompts.test.ts`**
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { SYSTEM_PROMPT, buildFollowUpMessages, buildProfileMessages, trimHistory } from '../llm/prompts'
+import { PROFILE_RULE_GROUPS } from '../llm/profile/rules'
+import { PROFILE_SECTIONS } from '../llm/profile/sections'
+import {
+  SYSTEM_PROMPT,
+  buildFollowUpMessages,
+  buildProfileMessages,
+  buildSystemPrompt,
+  trimHistory,
+} from '../llm/prompts'
 
 describe('SYSTEM_PROMPT', () => {
-  it('包含角色、输出结构与禁区三类要求', () => {
+  it('包含角色与输出结构要求', () => {
     expect(SYSTEM_PROMPT).toContain('生命数字解读顾问')
-    expect(SYSTEM_PROMPT).toContain('一句话画像')
-    expect(SYSTEM_PROMPT).toContain('核心性格')
-    expect(SYSTEM_PROMPT).toContain('## ')
+    expect(SYSTEM_PROMPT).toContain('二级标题')
+  })
+
+  it('包含全部小节标题', () => {
+    for (const section of PROFILE_SECTIONS) {
+      expect(SYSTEM_PROMPT).toContain(section.title)
+    }
+  })
+
+  it('包含全部规则条目', () => {
+    for (const group of PROFILE_RULE_GROUPS) {
+      for (const item of group.items) {
+        expect(SYSTEM_PROMPT).toContain(item)
+      }
+    }
+  })
+
+  it('提示词完全由数据文件拼装，不额外写死内容', () => {
+    expect(buildSystemPrompt()).toBe(SYSTEM_PROMPT)
     expect(SYSTEM_PROMPT).toContain('不做医疗')
   })
 })
@@ -411,34 +840,150 @@ describe('buildFollowUpMessages', () => {
 
 - [ ] **Step 7: 跑测试确认失败**
 
-Run: `npx vitest run src/__tests__/prompts.test.ts`
-Expected: FAIL，报 `Failed to resolve import "../llm/prompts"`
+Run: `npx vitest run src/__tests__/profile-content.test.ts src/__tests__/prompts.test.ts`
+Expected: FAIL，报 `Failed to resolve import "../llm/profile/sections"`
 
-- [ ] **Step 8: 实现 `src/llm/prompts.ts`**
+- [ ] **Step 8: 实现画像内容文件与提示词组装**
+
+`src/llm/profile/sections.ts`：
 
 ```ts
+/**
+ * 画像输出结构。每个小节一条定义：稳定标识、模型要写的二级标题、写作要求。
+ * 以后加节、改写法、改顺序，都只改这个文件。
+ */
+export interface ProfileSectionDef {
+  /** 稳定标识，界面与测试用，不随标题改写而变 */
+  key: string
+  /** 模型输出里使用的二级标题文本 */
+  title: string
+  /** 这一节写什么、怎么写 */
+  guide: string
+}
+
+export const PROFILE_SECTIONS: ProfileSectionDef[] = [
+  { key: 'summary', title: '一句话画像', guide: '用一句话概括这个人，不超过 40 字。' },
+  { key: 'personality', title: '核心性格', guide: '写两到三个最突出的性格特点，并说明分别来自哪条取象。' },
+  { key: 'strengths', title: '优势', guide: '写一到三条自然具备的优势。' },
+  { key: 'challenges', title: '挑战', guide: '写一到两条容易卡住的地方，只做性格层面的提醒，不做诊断。' },
+  { key: 'career', title: '事业', guide: '写适合的方向与做事方式。' },
+  { key: 'relationship', title: '感情与家庭', guide: '写相处方式与家庭角色，不做性别刻板推断。' },
+  { key: 'body', title: '身体', guide: '写体质倾向与生活提醒，不做医疗判断。' },
+  { key: 'direction', title: '方位与时令', guide: '写方位与时令带来的处境提示。' },
+  { key: 'advice', title: '当下建议', guide: '写两到三条现在就能做的具体建议。' },
+]
+
+/** 小节标题顺序，模型输出必须按这个顺序 */
+export const PROFILE_SECTION_TITLES: string[] = PROFILE_SECTIONS.map((s) => s.title)
+```
+
+`src/llm/profile/rules.ts`：
+
+```ts
+/**
+ * 提示词里的规则条目。角色之外的一切约束都写在这里，
+ * prompts.ts 只负责把它们拼成提示词，不在这里另写内容。
+ */
+export interface ProfileRuleGroup {
+  /** 分组标题，提示词里显示为【分组标题】 */
+  title: string
+  /** 该组下的规则条目 */
+  items: string[]
+}
+
+export const PROFILE_RULE_GROUPS: ProfileRuleGroup[] = [
+  {
+    title: '依据边界',
+    items: [
+      '只依据用户给出的事实、取象与卦辞大象传解读，不引入体系外的概念。',
+      '不做年龄阶段划分，不做命理大运推断。',
+      '不编造用户资料里没有的信息。',
+    ],
+  },
+  {
+    title: '语气',
+    items: [
+      '温和、具体、可执行。',
+      '结合年龄与性别的生活语境，但不做性别刻板推断。',
+      '提到卦象时用一句话说明它意味着什么。',
+    ],
+  },
+  {
+    title: '禁区',
+    items: [
+      '不做医疗、法律、投资建议。',
+      '不做绝对断言，不使用「一定」「必然」这类词。',
+    ],
+  },
+]
+```
+
+`src/llm/profile/index.ts`：
+
+```ts
+export * from './rules'
+export * from './sections'
+```
+
+`src/llm/types.ts`：
+
+```ts
+export type ChatRole = 'system' | 'user' | 'assistant'
+
+export interface ChatMessage {
+  role: ChatRole
+  content: string
+}
+
+/** 非敏感配置：接口地址、模型名、主题，持久化在应用配置存储里 */
+export interface AppSettings {
+  baseUrl: string
+  model: string
+  theme: string
+}
+
+/** 一次流式请求的载荷；requestId 由前端生成 */
+export interface ChatRequestPayload {
+  requestId: string
+  messages: ChatMessage[]
+  model: string
+}
+```
+
+`src/llm/prompts.ts`：
+
+```ts
+import { PROFILE_RULE_GROUPS } from './profile/rules'
+import { PROFILE_SECTIONS } from './profile/sections'
 import type { ChatMessage } from './types'
 
+/** 角色设定 */
+export const PROMPT_ROLE = '你是一位生命数字解读顾问，依据《周易·说卦传》的取象体系解读卦象。'
+
+/** 输出格式要求 */
+export const PROMPT_OUTPUT_FORMAT =
+  '用 Markdown 输出，固定用二级标题（## ）分节，每节写一到三句，大白话，不用堆砌术语。'
+
 /**
- * 画像系统提示词。角色、依据边界、输出结构、语气与禁区都写死在提示词里，
- * 前端不再拼接其它约束。
+ * 组装系统提示词。
+ * 内容全部来自 profile/ 下的数据文件，这里只做拼接，
+ * 想改结构或改写法，改数据文件，不要改这里。
  */
-export const SYSTEM_PROMPT = `你是一位生命数字解读顾问，依据《周易·说卦传》的取象体系解读卦象。
+export function buildSystemPrompt(): string {
+  const rules = PROFILE_RULE_GROUPS.map(
+    (group) => `【${group.title}】\n${group.items.map((item) => `- ${item}`).join('\n')}`,
+  ).join('\n\n')
+  const sections = PROFILE_SECTIONS.map(
+    (section, i) => `${i + 1}. ${section.title}：${section.guide}`,
+  ).join('\n')
+  return [
+    PROMPT_ROLE,
+    rules,
+    `【输出结构】\n${PROMPT_OUTPUT_FORMAT}\n依次写出下列小节，标题一字不改：\n${sections}`,
+  ].join('\n\n')
+}
 
-【依据边界】
-- 只依据用户给出的事实、取象与卦辞大象传解读，不引入体系外的概念。
-- 不做年龄阶段划分，不做命理大运推断。
-- 不做医疗、法律、投资建议，不做绝对断言。
-
-【输出结构】
-用 Markdown 输出，固定用二级标题（## ）分节，依次为：
-一句话画像、核心性格、优势、挑战、事业、感情与家庭、身体、方位与时令、当下建议。
-一句话画像单独放在最前面，用一句话概括。
-每个小节写一到三句，大白话，不用堆砌术语。
-提到卦象时用一句话说明它意味着什么。
-
-【语气】
-温和、具体、可执行。结合年龄与性别的生活语境，但不做性别刻板推断。`
+export const SYSTEM_PROMPT = buildSystemPrompt()
 
 /** 画像请求：系统提示词 + 上下文 */
 export function buildProfileMessages(contextText: string): ChatMessage[] {
@@ -481,19 +1026,146 @@ export function trimHistory(history: ChatMessage[], maxRounds = 8): ChatMessage[
 }
 ```
 
-- [ ] **Step 9: 跑测试确认通过**
+`src/core/context-structure.ts`：
 
-Run: `npx vitest run src/__tests__/context.test.ts src/__tests__/prompts.test.ts`
-Expected: PASS（全部通过）
+```ts
+/**
+ * 送给模型的上下文小节标题。七个小节按此顺序拼成一段文本，
+ * 改标题或加小节只改这里。
+ */
+export const CONTEXT_SECTION = {
+  basic: '基本事实',
+  derivation: '推演',
+  innate: '先天卦',
+  acquired: '后天卦',
+  relation: '体用关系',
+  combined: '组合卦',
+  quotes: '取象原文',
+} as const
+```
+
+`src/core/context.ts`：
+
+```ts
+import { CONTEXT_SECTION } from './context-structure'
+import type { LifeNumberResult } from './life-number'
+import type { GuaXiang } from './xiang'
+import { XIANG_FIELD_LABELS } from './xiang/labels'
+import type { WuxingRelation } from './wuxing'
+import type { Hexagram } from './hexagrams'
+
+export interface ContextInput {
+  result: LifeNumberResult
+  age: number
+  gender: '男' | '女'
+  innateXiang: GuaXiang
+  acquiredXiang: GuaXiang
+  relation: WuxingRelation
+  hexagram: Hexagram
+}
+
+export interface ContextSection {
+  title: string
+  body: string
+}
+
+/** 各位数字相加的展示链：30 → 3 */
+function rootChain(n: number): number[] {
+  const chain = [n]
+  let v = n
+  while (v >= 10) {
+    v = String(v)
+      .split('')
+      .reduce((acc, d) => acc + Number(d), 0)
+    chain.push(v)
+  }
+  return chain
+}
+
+/** 除 8 的余数文案：余 0 时说明「余 0 作 8」 */
+function remainderText(n: number): string {
+  const r = n % 8
+  return r === 0 ? '余 0 作 8' : `余 ${r}`
+}
+
+/**
+ * 取象逐项文本。字段名与顺序取自取象标签表，每项带出处标注；
+ * 说卦传未给色的卦不出现色行。
+ */
+function xiangBody(x: GuaXiang): string {
+  const lines: string[] = []
+  for (const { key, label } of XIANG_FIELD_LABELS) {
+    const value = x[key]
+    if (value === null) continue
+    lines.push(`${label}：${value.value}（${value.source}）`)
+  }
+  return lines.join('\n')
+}
+
+export function buildContextSections(input: ContextInput): ContextSection[] {
+  const { result, age, gender, innateXiang, acquiredXiang, relation, hexagram } = input
+  const year = Number(result.dateString.slice(0, 4))
+  const month = Number(result.dateString.slice(4, 6))
+  const day = Number(result.dateString.slice(6, 8))
+
+  const basic = [
+    `出生日期：${year}年${month}月${day}日`,
+    `性别：${gender}`,
+    `周岁年龄：${age}`,
+  ]
+
+  const derivation = [
+    `出生日期数字和：${result.digits.join('+')}=${result.sum}`,
+    `先天数：${result.sum} ÷ 8 ${remainderText(result.sum)} → ${result.innate}`,
+    `归元：${rootChain(result.sum).join(' → ')} → ${result.root}`,
+    `后天数：${result.root} ÷ 8 ${remainderText(result.root)} → ${result.acquired}`,
+    `组合数：${result.combined}`,
+  ]
+
+  const combined = [
+    `卦名：${hexagram.name}`,
+    `卦辞：${hexagram.judgment}`,
+    `大象传：${hexagram.image}`,
+    `现代意象：${hexagram.modern}`,
+  ]
+
+  const quotes = [
+    `先天卦（说卦传）\n${innateXiang.quotes.join('\n')}`,
+    `后天卦（说卦传）\n${acquiredXiang.quotes.join('\n')}`,
+  ]
+
+  return [
+    { title: CONTEXT_SECTION.basic, body: basic.join('\n') },
+    { title: CONTEXT_SECTION.derivation, body: derivation.join('\n') },
+    { title: CONTEXT_SECTION.innate, body: xiangBody(innateXiang) },
+    { title: CONTEXT_SECTION.acquired, body: xiangBody(acquiredXiang) },
+    { title: CONTEXT_SECTION.relation, body: `${relation.wuxingText}（${relation.relation}）：${relation.meaning}` },
+    { title: CONTEXT_SECTION.combined, body: combined.join('\n') },
+    { title: CONTEXT_SECTION.quotes, body: quotes.join('\n') },
+  ]
+}
+
+/** 拼成送给模型的完整上下文文本 */
+export function buildProfileContext(input: ContextInput): string {
+  return buildContextSections(input)
+    .map((s) => `【${s.title}】\n${s.body}`)
+    .join('\n\n')
+}
+```
+
+- [ ] **Step 9: 跑全量测试与类型检查**
+
+Run: `npm test && npm run build`
+Expected: PASS（全部用例通过，含阶段一 113 个用例），`tsc --noEmit` 与 `vite build` 均无错误
 
 - [ ] **Step 10: 提交**
 
 ```bash
-git add src/llm/types.ts src/llm/prompts.ts src/core/context.ts src/__tests__/context.test.ts src/__tests__/prompts.test.ts
-git commit -m "feat(llm): 画像上下文组装与系统提示词"
+git add -A src/core src/llm src/__tests__
+git commit -m "refactor(core): 取象分类文件化，画像结构与提示词拆成数据文件"
 ```
 
-**自检**：上下文七个小节与设计文档第 6.1 节逐条对应；`context.ts` 里没有任何界面文案；`prompts.ts` 的输出结构与第 6.2 节一致。
+**自检**：`src/core/xiang/` 每个维度一个文件、`src/llm/profile/` 存画像结构与规则；`prompts.ts` 里没有任何具体规则文案，只有拼接逻辑；取象内容与拆分前逐字一致（Step 1 的真值表守住）；既有取象守卫测试全部通过；`src/ui/` 未被本任务触碰，界面仍只出现卦名、卦象、五行。
 
 ---
 
@@ -504,7 +1176,7 @@ git commit -m "feat(llm): 画像上下文组装与系统提示词"
 - Create: `src/__tests__/sections.test.ts`
 
 **Interfaces:**
-- Consumes: 无
+- Consumes: 无（解析器只认 Markdown 的 `## ` 标题，不硬编码画像小节标题；标题定义在 Task 1 的 `src/llm/profile/sections.ts`，模型输出什么就渲染什么）
 - Produces:
   - `src/llm/sections.ts`：`ProfileSection { heading: string | null; paragraphs: string[] }`、`splitSections(markdown: string): ProfileSection[]`、`InlineToken { type: 'text' | 'bold'; text: string }`、`parseInline(text: string): InlineToken[]`
 
@@ -2478,6 +3150,8 @@ git commit -m "feat(ui): 设置页模型配置与主题持久化"
 - Produces:
   - `src/ui/components/YaoBuildAnimation.tsx`：`YaoBuildAnimation({ yao: Yao[]; intervalMs?: number; onDone?: () => void })`
   - `src/ui/components/ProfileView.tsx`：`ProfileView({ markdown: string })`
+
+**注意**：`ProfileView` 不得硬编码画像小节标题。标题定义在 `src/llm/profile/sections.ts`，界面只按模型输出的 `## ` 分节渲染；取象内容（卦德、方位、家庭、身体、动物、植物、时令、色、说卦传原文）**不得**出现在这个组件里——界面取象守卫会扫 `src/ui/`。
 
 - [ ] **Step 1: 写失败测试 `src/__tests__/yao-animation.test.tsx`**
 

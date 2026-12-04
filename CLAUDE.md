@@ -24,9 +24,17 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 ### 计算与知识（src/core/，纯 TypeScript，可单测）
 - `life-number.ts` — 生命数字计算、日期校验、周岁年龄
 - `bagua.ts` — 八卦结构：数序、卦名、三爻
-- `xiang.ts` — 《说卦传》取象多维数据，每条带出处标注
+- `xiang/` — 《说卦传》取象数据，**按维度拆成多个文件**（`virtue.ts` 卦德、`element.ts` 五行、`direction.ts` 方位、`family.ts` 家庭、`body.ts` 身体、`animal.ts` 动物、`plant.ts` 植物、`season.ts` 时令、`color.ts` 色、`quotes.ts` 原文、`labels.ts` 维度标签、`sources.ts` 出处常量、`types.ts` 类型、`index.ts` 组装入口），每条带出处标注
+- `context.ts` / `context-structure.ts` — 送给大模型的上下文文本与七个小节标题
 - `wuxing.ts` — 五行生克与体用关系
 - `hexagrams.ts` — 六十四卦：卦名、卦辞、大象传、现代意象
+
+### 模型侧（src/llm/）
+- `types.ts` — 对话消息与设置类型
+- `profile/sections.ts` — 画像输出小节（标题 + 写作要求）
+- `profile/rules.ts` — 提示词规则条目（依据边界、语气、禁区）
+- `prompts.ts` — **只负责把上面的数据拼成提示词**，不写具体内容
+- `sections.ts` — 画像 Markdown 分节与行内标记解析
 
 ### 界面（src/ui/）
 - `theme/` — 三套主题（宣纸墨色、玄黑夜金、青瓷淡彩）
@@ -38,6 +46,7 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - 组合数解卦：先天数作下卦，后天数作上卦
 - 卦象一律用 SVG 线条绘制，不用 ☰ 这类字符
 - 取象数据只作大模型的知识底座，不在界面上展示
+- **内容文件化**：取象知识、画像结构、写作规则都分类存放在独立代码文件里，方便持续优化与扩充；提示词只由这些文件拼装，不把内容写死在提示词里
 - 不做年龄阶段模型（易经无据）
 - 不缓存测算结果与对话记录
 

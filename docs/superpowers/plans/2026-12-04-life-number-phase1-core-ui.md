@@ -1184,15 +1184,21 @@ describe('生克规则', () => {
 
 describe('relationOf', () => {
   it('同五行是比和', () => {
-    expect(relationOf('水', '水').relation).toBe('比和')
+    const r = relationOf('水', '水')
+    expect(r.relation).toBe('比和')
+    expect(r.wuxingText).toBe('水同气')
   })
 
   it('先天生后天是体生用', () => {
-    expect(relationOf('木', '火').relation).toBe('体生用')
+    const r = relationOf('木', '火')
+    expect(r.relation).toBe('体生用')
+    expect(r.wuxingText).toBe('木生火')
   })
 
   it('后天生先天是用生体', () => {
-    expect(relationOf('火', '木').relation).toBe('用生体')
+    const r = relationOf('木', '水')
+    expect(r.relation).toBe('用生体')
+    expect(r.wuxingText).toBe('木得水生')
   })
 
   it('先天克后天是体克用', () => {
@@ -1202,7 +1208,16 @@ describe('relationOf', () => {
   })
 
   it('后天克先天是用克体', () => {
-    expect(relationOf('火', '水').relation).toBe('用克体')
+    const r = relationOf('火', '水')
+    expect(r.relation).toBe('用克体')
+    expect(r.wuxingText).toBe('火受水克')
+  })
+
+  it('关系区文案一律以体（先天）在前', () => {
+    // 25 个组合的文案首个字都必须是体（先天）的五行
+    for (const ti of ALL) for (const yong of ALL) {
+      expect(relationOf(ti, yong).wuxingText.startsWith(ti)).toBe(true)
+    }
   })
 
   it('八八六十四组合恰好落在五类关系里', () => {
@@ -1238,7 +1253,7 @@ export type Relation = '比和' | '体生用' | '用生体' | '体克用' | '用
 
 export interface WuxingRelation {
   relation: Relation
-  /** 五行层面的原始描述，如「水克火」 */
+  /** 关系区文案，一律以体（先天）在前，如「水克火」「火受水克」 */
   wuxingText: string
   /** 体用层面的含义 */
   meaning: string
@@ -1267,6 +1282,9 @@ const MEANING: Record<Relation, string> = {
 
 /**
  * ti 为先天卦五行（体），yong 为后天卦五行（用）。
+ *
+ * wuxingText 是用户可见的关系区文案，一律以体（先天）在前，
+ * 与报告页「先天在左、后天在右」的版式读向一致。
  */
 export function relationOf(ti: Wuxing, yong: Wuxing): WuxingRelation {
   let relation: Relation
@@ -1274,19 +1292,19 @@ export function relationOf(ti: Wuxing, yong: Wuxing): WuxingRelation {
 
   if (ti === yong) {
     relation = '比和'
-    wuxingText = `${ti}${yong}同气`
+    wuxingText = `${ti}同气`
   } else if (generates(ti, yong)) {
     relation = '体生用'
     wuxingText = `${ti}生${yong}`
   } else if (generates(yong, ti)) {
     relation = '用生体'
-    wuxingText = `${yong}生${ti}`
+    wuxingText = `${ti}得${yong}生`
   } else if (controls(ti, yong)) {
     relation = '体克用'
     wuxingText = `${ti}克${yong}`
   } else {
     relation = '用克体'
-    wuxingText = `${yong}克${ti}`
+    wuxingText = `${ti}受${yong}克`
   }
 
   return { relation, wuxingText, meaning: MEANING[relation] }

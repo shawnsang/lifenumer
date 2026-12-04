@@ -1681,15 +1681,15 @@ impl Default for Settings {
 pub fn get_settings(app: tauri::AppHandle) -> Result<Settings, String> {
     let store = app.store(STORE_FILE).map_err(|e| format!("读取配置失败：{e}"))?;
     let mut settings = Settings::default();
-    if let Some(value) = store.get("baseUrl").and_then(|v| v.as_str()) {
-        settings.base_url = value.to_string();
+    if let Some(serde_json::Value::String(value)) = store.get("baseUrl") {
+        settings.base_url = value;
     }
-    if let Some(value) = store.get("model").and_then(|v| v.as_str()) {
-        settings.model = value.to_string();
+    if let Some(serde_json::Value::String(value)) = store.get("model") {
+        settings.model = value;
     }
-    if let Some(value) = store.get("theme").and_then(|v| v.as_str()) {
+    if let Some(serde_json::Value::String(value)) = store.get("theme") {
         if !value.is_empty() {
-            settings.theme = value.to_string();
+            settings.theme = value;
         }
     }
     Ok(settings)

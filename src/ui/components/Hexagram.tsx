@@ -1,4 +1,4 @@
-import { getGua, type Yao } from '../../core/bagua'
+import { getGua, type GuaNumber, type Yao } from '../../core/bagua'
 import { trigramGeometry } from './hexagram-lines'
 
 interface HexagramProps {
@@ -9,7 +9,9 @@ interface HexagramProps {
   gap?: number
 }
 
-export function Hexagram({ yao, label, width = 64, lineHeight = 5, gap = 5 }: HexagramProps) {
+export function Hexagram({ yao, label, width = 64, lineHeight = 5, gap = 6 }: HexagramProps) {
+  // 空数组会算出负高度，渲染无意义，直接不渲染
+  if (yao.length === 0) return null
   const g = trigramGeometry(yao, { width, lineHeight, gap })
   return (
     <svg
@@ -28,7 +30,7 @@ export function Hexagram({ yao, label, width = 64, lineHeight = 5, gap = 5 }: He
 }
 
 interface TrigramProps {
-  number: number
+  number: GuaNumber
   label: string
   width?: number
   lineHeight?: number

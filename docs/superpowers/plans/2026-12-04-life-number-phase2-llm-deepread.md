@@ -800,7 +800,8 @@ describe('buildProfileMessages', () => {
 
 describe('trimHistory', () => {
   it('默认只保留最近 8 轮', () => {
-    const history = Array.from({ length: 12 }, (_, i) => ({
+    // 24 条 = 12 轮，超过默认上限 8 轮，裁剪后剩 16 条（8 轮）
+    const history = Array.from({ length: 24 }, (_, i) => ({
       role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
       content: `第${i}条`,
     }))
@@ -1007,8 +1008,9 @@ export function buildFollowUpMessages(opts: {
     { role: 'system', content: SYSTEM_PROMPT },
     {
       role: 'user',
-      content: `以下是本次解读的资料与已经写出的画像，后续问题请基于它们作答。\n\n${opts.contextText}\n\n【已写画像】\n${opts.profileText}`,
+      content: `以下是本次解读的资料，后续问题请基于它们作答。\n\n${opts.contextText}`,
     },
+    { role: 'user', content: `【已写画像】\n${opts.profileText}` },
   ]
   messages.push(...opts.history)
   messages.push({ role: 'user', content: opts.question })

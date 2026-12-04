@@ -1,3 +1,21 @@
+import type { Wuxing } from './wuxing'
+
+/**
+ * 《说卦传》取象表。
+ *
+ * 底本与用字说明（评审遗留项的显式标注）：
+ *
+ * 1. 引述文本做了「於 → 于」的规范化。底本自身用字不统一（同一底本中「於」「于」
+ *    杂见），本表统一取「于」。规范化只动这一个字，不改其余字词与语序。
+ * 2. 后天方位取通行文王八卦方位用语（正东、正南、正西、正北等），
+ *    与原文「震东方也」「南方之卦也」「正北」等的表述用字不同，属归并后的规范写法。
+ * 3. 「果蓏」取《周易正义》本用字，ctext 系本作「果苽」，两处并存。
+ * 4. 先天方位出自北宋邵雍先天图（见「邵雍先天」出处），非伏羲所定。
+ * 5. 时令（节气）与五行出自汉代卦气说，非《说卦传》原文。
+ *
+ * 取象只作大模型的知识底座，不在界面上展示；界面只允许出现卦名、卦象与五行。
+ */
+
 export type Source = '说卦传' | '汉代象数' | '邵雍先天'
 
 export interface XiangField {
@@ -5,11 +23,21 @@ export interface XiangField {
   source: Source
 }
 
+/**
+ * 五行字段。取值收紧为 Wuxing 联合类型：
+ * 取象表里五行写错（例如把「坎」写成「水之外的值」）时，编译期即报错，
+ * 不再依赖运行时的字符串判定。
+ */
+export interface WuxingField {
+  value: Wuxing
+  source: Source
+}
+
 export interface GuaXiang {
   /** 卦德 */
   virtue: XiangField
   /** 五行 */
-  element: XiangField
+  element: WuxingField
   /** 后天方位（文王八卦） */
   directionLater: XiangField
   /** 先天方位（邵雍先天图） */
@@ -34,11 +62,13 @@ const s = (value: string): XiangField => ({ value, source: '说卦传' })
 const h = (value: string): XiangField => ({ value, source: '汉代象数' })
 /** 先天方位出自北宋邵雍先天图，非伏羲所定 */
 const f = (value: string): XiangField => ({ value, source: '邵雍先天' })
+/** 五行出自汉代象数，取值受 Wuxing 联合类型约束 */
+const he = (value: Wuxing): WuxingField => ({ value, source: '汉代象数' })
 
 export const XIANG: Record<number, GuaXiang> = Object.freeze({
   1: {
     virtue: s('健'),
-    element: h('金'),
+    element: he('金'),
     directionLater: s('西北'),
     directionEarlier: f('南'),
     family: s('父'),
@@ -59,7 +89,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   2: {
     // 原文作「兑，说也」，说通悦，取通行用字
     virtue: s('悦'),
-    element: h('金'),
+    element: he('金'),
     // 原文第五章未言兑之方位，「正西」出自孔颖达疏
     directionLater: s('正西'),
     directionEarlier: f('东南'),
@@ -79,7 +109,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   },
   3: {
     virtue: s('丽'),
-    element: h('火'),
+    element: he('火'),
     directionLater: s('正南'),
     directionEarlier: f('正东'),
     family: s('中女'),
@@ -98,7 +128,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   },
   4: {
     virtue: s('动'),
-    element: h('木'),
+    element: he('木'),
     directionLater: s('正东'),
     directionEarlier: f('东北'),
     family: s('长男'),
@@ -117,7 +147,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   },
   5: {
     virtue: s('入'),
-    element: h('木'),
+    element: he('木'),
     directionLater: s('东南'),
     directionEarlier: f('西南'),
     family: s('长女'),
@@ -136,7 +166,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   },
   6: {
     virtue: s('陷'),
-    element: h('水'),
+    element: he('水'),
     directionLater: s('正北'),
     directionEarlier: f('正西'),
     family: s('中男'),
@@ -155,7 +185,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   },
   7: {
     virtue: s('止'),
-    element: h('土'),
+    element: he('土'),
     directionLater: s('东北'),
     directionEarlier: f('西北'),
     family: s('少男'),
@@ -175,7 +205,7 @@ export const XIANG: Record<number, GuaXiang> = Object.freeze({
   },
   8: {
     virtue: s('顺'),
-    element: h('土'),
+    element: he('土'),
     // 原文第五章未言坤之方位，郑玄注「坤不言方者」，据后天卦位框架补全
     directionLater: s('西南'),
     directionEarlier: f('正北'),

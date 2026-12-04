@@ -185,6 +185,7 @@ export default defineConfig({
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
     <title>生命数字</title>
   </head>
   <body>
@@ -226,6 +227,7 @@ export default function App() {
 html, body, #root { height: 100%; }
 body {
   font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  font-size: 15px;
   background: var(--bg);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
@@ -1787,7 +1789,7 @@ export const DEFAULT_THEME: ThemeId = 'xuanzhi'
   --bg: #EAEFEC;
   --surface: #FFFFFF;
   --ink: #22312F;
-  --ink-2: #667A76;
+  --ink-2: #556B67;
   --line: #CFDAD6;
   --accent: #A8382F;
   --accent-ink: #FFFFFF;
@@ -1966,7 +1968,10 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
           min="1900-01-01"
           max={max}
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={(e) => {
+            setDate(e.target.value)
+            setError(null)
+          }}
         />
 
         <span className="field-label">性别</span>
@@ -1977,7 +1982,10 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
               role="radio"
               aria-checked={gender === g}
               className={gender === g ? 'segmented-item active' : 'segmented-item'}
-              onClick={() => setGender(g)}
+              onClick={() => {
+                setGender(g)
+                setError(null)
+              }}
             >
               {g}
             </button>
@@ -2078,7 +2086,7 @@ export default function App() {
       <Settings
         theme={theme}
         onThemeChange={setTheme}
-        onBack={() => setView(birth ? 'report' : 'home')}
+        onBack={() => setView('home')}
       />
     )
   }

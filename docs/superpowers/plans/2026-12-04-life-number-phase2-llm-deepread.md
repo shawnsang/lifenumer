@@ -132,7 +132,7 @@ android-native-keyring-store = "2.0"
 - Produces:
   - `src/core/xiang/types.ts`：`Source`、`XiangField`、`WuxingField`、`GuaXiang`（四个类型原样搬过来，字段与含义不变）
   - `src/core/xiang/sources.ts`：`SOURCE_SHUO_GUA`、`SOURCE_HAN_DAI`、`SOURCE_SHAO_YONG` 三个出处常量
-  - `src/core/xiang/labels.ts`：`XiangFieldLabel { key: Exclude<keyof GuaXiang, 'quotes'>; label: string }`、`XIANG_FIELD_LABELS: XiangFieldLabel[]`
+  - `src/core/xiang/labels.ts`：`XiangFieldLabel { key: Exclude<keyof GuaXiang, 'quotes'>; label: string }`、`XIANG_FIELD_LABELS: readonly XiangFieldLabel[]`（`as const satisfies`，顺序有编译期约束）
   - `src/core/xiang/virtue.ts`：`VIRTUE: Record<number, string>`、`VIRTUE_SOURCE: Source`
   - `src/core/xiang/element.ts`：`ELEMENT: Record<number, Wuxing>`、`ELEMENT_SOURCE: Source`
   - `src/core/xiang/direction.ts`：`DIRECTION_LATER: Record<number, string>`、`DIRECTION_LATER_SOURCE: Source`、`DIRECTION_EARLIER: Record<number, string>`、`DIRECTION_EARLIER_SOURCE: Source`
@@ -150,7 +150,8 @@ android-native-keyring-store = "2.0"
   - `src/llm/profile/rules.ts`：`ProfileRuleGroup { title: string; items: string[] }`、`PROFILE_RULE_GROUPS: ProfileRuleGroup[]`
   - `src/llm/profile/index.ts`：重新导出上面两个模块
   - `src/llm/types.ts`：`ChatRole`、`ChatMessage`、`AppSettings`、`ChatRequestPayload`
-  - `src/llm/prompts.ts`：`PROMPT_ROLE: string`、`PROMPT_OUTPUT_FORMAT: string`、`buildSystemPrompt(): string`、`SYSTEM_PROMPT: string`、`buildProfileMessages(contextText: string): ChatMessage[]`、`buildFollowUpMessages(opts): ChatMessage[]`、`trimHistory(history: ChatMessage[], maxRounds?: number): ChatMessage[]`
+  - `src/llm/profile/format.ts`：`PROMPT_ROLE: string`、`PROMPT_OUTPUT_FORMAT: string`（角色句与格式句同样属内容，放数据文件）
+  - `src/llm/prompts.ts`：`buildSystemPrompt(): string`、`SYSTEM_PROMPT: string`（只做拼接，不含任何具体文案；`PROMPT_ROLE` / `PROMPT_OUTPUT_FORMAT` 仅转发导出）、`buildProfileMessages(contextText: string): ChatMessage[]`、`buildFollowUpMessages(opts): ChatMessage[]`、`trimHistory(history: ChatMessage[], maxRounds?: number): ChatMessage[]`
 
 **基线说明**：仓库里已经有一版按旧结构写的 `src/core/context.ts`、`src/llm/types.ts`、`src/llm/prompts.ts` 与两个测试文件。本任务是在它们之上做重构：内容搬到数据文件，`prompts.ts` 只留拼接逻辑。既有测试 `src/__tests__/xiang.test.ts`、`src/__tests__/xiang-golden.test.ts`、`src/__tests__/report-render.test.tsx` 必须继续通过。
 
@@ -346,7 +347,7 @@ export interface XiangFieldLabel {
  * 取象维度在送给模型的上下文里的中文标签与顺序。
  * 以后增删维度，只改这个数组，context.ts 的组装会自动跟上。
  */
-export const XIANG_FIELD_LABELS: XiangFieldLabel[] = [
+export const XIANG_FIELD_LABELS = [
   { key: 'virtue', label: '卦德' },
   { key: 'element', label: '五行' },
   { key: 'directionLater', label: '后天方位' },
@@ -357,7 +358,7 @@ export const XIANG_FIELD_LABELS: XiangFieldLabel[] = [
   { key: 'plant', label: '植物与物' },
   { key: 'season', label: '时令' },
   { key: 'color', label: '色' },
-]
+] as const satisfies readonly XiangFieldLabel[]
 ```
 
 `src/core/xiang/virtue.ts`：
@@ -818,6 +819,24 @@ describe('trimHistory', () => {
     const history = [{ role: 'user' as const, content: '你好' }]
     expect(trimHistory(history)).toEqual(history)
   })
+
+  it('长度恰好等于上限时原样返回', () => {
+    const history = Array.from({ length: 16 }, (_, i) => ({
+      role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+      content: `第${i}条`,
+    }))
+    expect(trimHistory(history)).toEqual(history)
+  })
+
+  it('奇数长度裁剪后首条不是 assistant，不留无头回答', () => {
+    const history = Array.from({ length: 25 }, (_, i) => ({
+      role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+      content: `第${i}条`,
+    }))
+    const trimmed = trimHistory(history)
+    expect(trimmed[0].role).toBe('user')
+    expect(trimmed.length).toBe(15)
+  })
 })
 
 describe('buildFollowUpMessages', () => {
@@ -838,6 +857,8 @@ describe('buildFollowUpMessages', () => {
   })
 })
 ```
+
+**额外要求（源码级守卫）**：`src/__tests__/prompts.test.ts` 里用 Vite 的 `?raw` 导入拿到 `src/llm/prompts.ts` 源码原文，断言其中不出现 `profile/` 数据文件里的任何规则条目、小节标题、角色句、格式句字面量——这是「内容文件化」这条约束的自动化守卫，必须非空洞（自己验证过它会失败）。为此在 `tsconfig.json` 增加 `"types": ["vite/client"]`（仓库无 `@types/node`，不新增依赖）。
 
 - [ ] **Step 7: 跑测试确认失败**
 
@@ -954,16 +975,11 @@ export interface ChatRequestPayload {
 `src/llm/prompts.ts`：
 
 ```ts
-import { PROFILE_RULE_GROUPS } from './profile/rules'
-import { PROFILE_SECTIONS } from './profile/sections'
+import { PROFILE_RULE_GROUPS, PROFILE_SECTIONS, PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
 import type { ChatMessage } from './types'
 
-/** 角色设定 */
-export const PROMPT_ROLE = '你是一位生命数字解读顾问，依据《周易·说卦传》的取象体系解读卦象。'
-
-/** 输出格式要求 */
-export const PROMPT_OUTPUT_FORMAT =
-  '用 Markdown 输出，固定用二级标题（## ）分节，每节写一到三句，大白话，不用堆砌术语。'
+// 角色句与格式句的内容在 profile/format.ts，这里只引用，不复制
+export { PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from './profile'
 
 /**
  * 组装系统提示词。
@@ -1019,12 +1035,16 @@ export function buildFollowUpMessages(opts: {
 
 /**
  * 对话历史裁剪：一轮 = 一条 user + 一条 assistant。默认保留最近 8 轮。
- * 从最旧处整轮截断，不留半截问答。
+ *
+ * 先按条数从最旧处截断，再对齐轮边界：若保留段的首条是 assistant，
+ * 说明它对应的 user 问题已经被裁掉，丢弃这条，避免把无头的模型回答送进追问请求。
  */
 export function trimHistory(history: ChatMessage[], maxRounds = 8): ChatMessage[] {
   const maxMessages = maxRounds * 2
   if (history.length <= maxMessages) return history
-  return history.slice(history.length - maxMessages)
+  const kept = history.slice(history.length - maxMessages)
+  if (kept[0]?.role === 'assistant') return kept.slice(1)
+  return kept
 }
 ```
 
@@ -1119,7 +1139,7 @@ export function buildContextSections(input: ContextInput): ContextSection[] {
   const derivation = [
     `出生日期数字和：${result.digits.join('+')}=${result.sum}`,
     `先天数：${result.sum} ÷ 8 ${remainderText(result.sum)} → ${result.innate}`,
-    `归元：${rootChain(result.sum).join(' → ')} → ${result.root}`,
+    `归元：${rootChain(result.sum).join(' → ')}`,
     `后天数：${result.root} ÷ 8 ${remainderText(result.root)} → ${result.acquired}`,
     `组合数：${result.combined}`,
   ]

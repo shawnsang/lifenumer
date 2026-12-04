@@ -2,9 +2,29 @@ import { describe, expect, it } from 'vitest'
 import { PROMPT_OUTPUT_FORMAT, PROMPT_ROLE } from '../llm/profile/format'
 import { PROFILE_RULE_GROUPS } from '../llm/profile/rules'
 import { PROFILE_SECTIONS } from '../llm/profile/sections'
+import {
+  FOLLOWUP_CONTEXT_INSTRUCTION,
+  PROFILE_DRAFT_LABEL,
+  PROFILE_REQUEST_INSTRUCTION,
+  PROMPT_GROUP_HEADING_TEMPLATE,
+  PROMPT_OUTPUT_BLOCK_TEMPLATE,
+  PROMPT_OUTPUT_HEADING,
+  PROMPT_SECTION_LINE_TEMPLATE,
+  PROMPT_SECTION_ORDER_HINT,
+} from '../llm/profile/templates'
 import { SYSTEM_PROMPT, buildFollowUpMessages, buildProfileMessages, trimHistory } from '../llm/prompts'
 // ?raw 导入拿到源码原文，用于「prompts.ts 不含硬编码文案」的源码级守卫
 import promptsSource from '../llm/prompts.ts?raw'
+import { contentLiterals, findPromptCopyViolations } from './helpers/prompt-guard'
+
+/** 模板占位符替换，与 prompts.ts 里的拼装规则一致 */
+function fill(template: string, values: Record<string, string>): string {
+  let out = template
+  for (const [key, value] of Object.entries(values)) {
+    out = out.split(`{${key}}`).join(value)
+  }
+  return out
+}
 
 describe('SYSTEM_PROMPT', () => {
   it('包含角色句与输出格式句', () => {
@@ -32,26 +52,50 @@ describe('SYSTEM_PROMPT', () => {
     expect(blocks).toHaveLength(PROFILE_RULE_GROUPS.length + 2)
     expect(blocks[0]).toBe(PROMPT_ROLE)
     for (const group of PROFILE_RULE_GROUPS) {
-      expect(blocks).toContain(`【${group.title}】\n${group.items.map((item) => `- ${item}`).join('\n')}`)
+      const heading = fill(PROMPT_GROUP_HEADING_TEMPLATE, { title: group.title })
+      const body = group.items.map((item) => `- ${item}`).join('\n')
+      expect(blocks).toContain(`${heading}\n${body}`)
     }
-    const sectionLines = PROFILE_SECTIONS.map((section, i) => `${i + 1}. ${section.title}：${section.guide}`)
-    expect(blocks[blocks.length - 1]).toContain(sectionLines.join('\n'))
+    const sectionLines = PROFILE_SECTIONS.map((section, i) =>
+      fill(PROMPT_SECTION_LINE_TEMPLATE, {
+        index: String(i + 1),
+        title: section.title,
+        guide: section.guide,
+      }),
+    )
+    const outputBlock = fill(PROMPT_OUTPUT_BLOCK_TEMPLATE, {
+      heading: PROMPT_OUTPUT_HEADING,
+      format: PROMPT_OUTPUT_FORMAT,
+      hint: PROMPT_SECTION_ORDER_HINT,
+      sections: sectionLines.join('\n'),
+    })
+    expect(blocks[blocks.length - 1]).toBe(outputBlock)
   })
 })
 
 describe('prompts.ts 只做拼接', () => {
   it('源码里不出现数据文件里的任何内容字面量', () => {
-    const source = promptsSource
-    const literals = [
-      PROMPT_ROLE,
-      PROMPT_OUTPUT_FORMAT,
-      ...PROFILE_RULE_GROUPS.flatMap((group) => group.items),
-      ...PROFILE_SECTIONS.map((section) => section.title),
-      ...PROFILE_SECTIONS.map((section) => section.guide),
-    ]
-    for (const literal of literals) {
-      expect(source.includes(literal), `prompts.ts 不应出现内容字面量「${literal}」`).toBe(false)
+    expect(findPromptCopyViolations(promptsSource)).toEqual([])
+  })
+
+  it('守卫覆盖到模板文案常量', () => {
+    // 数据文件里的内容字面量集合必须包含模板文案，否则守卫会漏掉它们
+    for (const literal of [
+      PROMPT_OUTPUT_HEADING,
+      PROMPT_SECTION_ORDER_HINT,
+      PROFILE_REQUEST_INSTRUCTION,
+      FOLLOWUP_CONTEXT_INSTRUCTION,
+      PROFILE_DRAFT_LABEL,
+    ]) {
+      expect(contentLiterals()).toContain(literal)
     }
+  })
+
+  it('守卫不是空洞的：把一句文案塞回源码就会被抓出来', () => {
+    // 探针：在源码副本里塞一句模板文案，守卫必须报出违规
+    const polluted = `${promptsSource}\nconst LEAK = '${PROFILE_DRAFT_LABEL}'\n`
+    expect(findPromptCopyViolations(promptsSource)).toEqual([])
+    expect(findPromptCopyViolations(polluted).length).toBeGreaterThan(0)
   })
 })
 
@@ -61,6 +105,7 @@ describe('buildProfileMessages', () => {
     expect(msgs).toHaveLength(2)
     expect(msgs[0].role).toBe('system')
     expect(msgs[1].role).toBe('user')
+    expect(msgs[1].content).toContain(PROFILE_REQUEST_INSTRUCTION)
     expect(msgs[1].content).toContain('【基本事实】')
   })
 })
@@ -122,7 +167,9 @@ describe('buildFollowUpMessages', () => {
       question: '下一问',
     })
     expect(msgs[0].role).toBe('system')
+    expect(msgs[1].content).toContain(FOLLOWUP_CONTEXT_INSTRUCTION)
     expect(msgs[1].content).toContain('【基本事实】')
+    expect(msgs[2].content).toContain(PROFILE_DRAFT_LABEL)
     expect(msgs[2].content).toContain('## 核心性格')
     expect(msgs[3].role).toBe('user')
     expect(msgs[3].content).toBe('上一问')

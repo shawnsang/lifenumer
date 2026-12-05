@@ -2352,17 +2352,33 @@ pub fn run() {
 }
 ```
 
-- [ ] **Step 5: 编译并跑测试**
+- [ ] **Step 5: 删掉 `Cargo.toml` 里的临时 `[[test]]` 目标**
+
+Task 4 因为 `lib.rs` 尚未注册 `mod llm;`，临时在 `Cargo.toml` 加了
+
+```toml
+[[test]]
+name = "llm"
+path = "src/llm/mod.rs"
+```
+
+让单测能被 `cargo test` 编译。现在 `lib.rs` 已经注册 `mod llm;`，这行必须删掉，否则同一模块会被编译两份（测试重复计数、构建时间翻倍）。
+
+```bash
+# 删除 src-tauri/Cargo.toml 里的 [[test]] 段落
+```
+
+- [ ] **Step 6: 编译并跑测试**
 
 Run: `cd src-tauri && cargo test`
 Expected: 编译通过，Task 4 的单测仍然全部 PASS
 
 若报 `reqwest` 拉取失败，先跑 `cargo fetch`；若报 aws-lc-rs 相关错误，说明 feature 写错了，必须是 `rustls-tls`（0.12 的 `rustls-tls` 走 ring）。
 
-- [ ] **Step 6: 提交**
+- [ ] **Step 7: 提交**
 
 ```bash
-git add src-tauri/src/lib.rs src-tauri/src/commands src-tauri/src/llm
+git add src-tauri/src/lib.rs src-tauri/src/commands src-tauri/src/llm src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "feat(tauri): 模型流式代理命令与事件推送"
 ```
 

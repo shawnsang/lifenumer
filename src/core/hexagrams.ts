@@ -103,13 +103,13 @@ export function getHexagram(upper: number, lower: number): Hexagram {
 }
 
 /**
- * 组合数是「先天数 + 后天数」。先天作下卦，后天作上卦，
- * 所以组合数第一位是下卦、第二位是上卦。
+ * 组合数是「先天数 + 后天数」。先天作上卦，后天作下卦，
+ * 所以组合数第一位是上卦、第二位是下卦。
  */
 export function getHexagramByCombined(combined: string): Hexagram {
   // 正则的 test 会隐式字符串化，数字 63 会被转成 '63' 而通过校验，故前置判类型
   if (typeof combined !== 'string' || !/^[1-8]{2}$/.test(combined)) {
     throw new Error(`组合数必须是两位 1–8 的数字，收到 ${combined}`)
   }
-  return getHexagram(Number(combined[1]), Number(combined[0]))
+  return getHexagram(Number(combined[0]), Number(combined[1]))
 }

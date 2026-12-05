@@ -394,31 +394,46 @@ describe('HEXAGRAMS', () => {
 })
 
 describe('getHexagramByCombined', () => {
-  it('组合数 63 → 先天 6 作下卦、后天 3 作上卦 → 火水未济', () => {
+  it('组合数 51 → 先天 5 作上卦、后天 1 作下卦 → 风天小畜', () => {
+    const h = getHexagramByCombined('51')
+    expect(h.name).toBe('风天小畜')
+    expect(h.upper).toBe(5)
+    expect(h.lower).toBe(1)
+  })
+
+  it('组合数 15 → 先天 1 作上卦、后天 5 作下卦 → 天风姤', () => {
+    const h = getHexagramByCombined('15')
+    expect(h.name).toBe('天风姤')
+    expect(h.upper).toBe(1)
+    expect(h.lower).toBe(5)
+  })
+
+  it('组合数 63 → 先天 6 作上卦、后天 3 作下卦 → 水火既济', () => {
     const h = getHexagramByCombined('63')
-    expect(h.name).toBe('火水未济')
-    expect(h.lower).toBe(6)
-    expect(h.upper).toBe(3)
+    expect(h.name).toBe('水火既济')
+    expect(h.upper).toBe(6)
+    expect(h.lower).toBe(3)
   })
 
-  it('组合数 54 → 先天 5 下、后天 4 上 → 雷风恒', () => {
-    expect(getHexagramByCombined('54').name).toBe('雷风恒')
+  it('组合数 54 → 先天 5 上、后天 4 下 → 风雷益', () => {
+    const h = getHexagramByCombined('54')
+    expect(h.name).toBe('风雷益')
+    expect(h.upper).toBe(5)
+    expect(h.lower).toBe(4)
   })
 
-  // 简报草稿此处的期望值写反了：规格与计划均定「先天作下卦、后天作上卦」，
-  // 故 18 = 下乾上坤 = 地天泰，81 = 下坤上乾 = 天地否
-  it('组合数 18 → 先天 1 下乾、后天 8 上坤 → 地天泰；81 → 天地否', () => {
-    expect(getHexagramByCombined('18').name).toBe('地天泰')
-    expect(getHexagramByCombined('81').name).toBe('天地否')
+  it('组合数 18 → 天地否；81 → 地天泰', () => {
+    expect(getHexagramByCombined('18').name).toBe('天地否')
+    expect(getHexagramByCombined('81').name).toBe('地天泰')
   })
 
   it('全部 64 个两位组合都取到与矩阵相符的卦', () => {
     for (let innate = 1; innate <= 8; innate++) {
       for (let acquired = 1; acquired <= 8; acquired++) {
         const h = getHexagramByCombined(`${innate}${acquired}`)
-        expect(h.lower, `组合 ${innate}${acquired} 的下卦`).toBe(innate)
-        expect(h.upper, `组合 ${innate}${acquired} 的上卦`).toBe(acquired)
-        expect(h.name, `组合 ${innate}${acquired}`).toBe(MATRIX[acquired][innate - 1])
+        expect(h.upper, `组合 ${innate}${acquired} 的上卦`).toBe(innate)
+        expect(h.lower, `组合 ${innate}${acquired} 的下卦`).toBe(acquired)
+        expect(h.name, `组合 ${innate}${acquired}`).toBe(MATRIX[innate][acquired - 1])
       }
     }
   })

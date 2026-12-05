@@ -47,9 +47,9 @@ describe('GUA', () => {
 })
 
 describe('hexagramYao', () => {
-  it('下卦在下、上卦在上', () => {
-    // 上离(3) 下坎(6) = 火水未济：自下而上 阴阳阴阳阴阳
-    expect(hexagramYao(3, 6)).toEqual(['yin', 'yang', 'yin', 'yang', 'yin', 'yang'])
+  it('首参数为上卦、次参数为下卦，六爻自下而上排列', () => {
+    // 上巽(5) 下乾(1) = 风天小畜：自下而上 阳阳阳阴阳阳
+    expect(hexagramYao(5, 1)).toEqual(['yang', 'yang', 'yang', 'yin', 'yang', 'yang'])
   })
 
   it('八纯卦上下相同', () => {
@@ -64,11 +64,11 @@ describe('hexagramYao', () => {
   })
 
   it('全部 64 组合的六爻内容与顺序都正确', () => {
-    for (let upper = 1; upper <= 8; upper++) {
-      for (let lower = 1; lower <= 8; lower++) {
-        expect(hexagramYao(upper, lower)).toEqual([
-          ...getGua(lower).yao,
-          ...getGua(upper).yao,
+    for (let innate = 1; innate <= 8; innate++) {
+      for (let acquired = 1; acquired <= 8; acquired++) {
+        expect(hexagramYao(innate, acquired)).toEqual([
+          ...getGua(acquired).yao,
+          ...getGua(innate).yao,
         ])
       }
     }

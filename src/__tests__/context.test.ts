@@ -74,7 +74,7 @@ describe('buildContextSections', () => {
 
   it('组合卦小节含卦名、卦辞与大象传', () => {
     const body = buildContextSections(sample())[5].body
-    expect(body).toContain('火水未济')
+    expect(body).toContain('水火既济')
     expect(body.length).toBeGreaterThan(30)
   })
 

@@ -1,3 +1,5 @@
+> **规范更新（2026-12-05）**：本计划保留当时的任务记录与验收结果；其中组合数解卦方向旧约定已被 [`docs/superpowers/specs/2026-12-05-report-hexagram-and-local-profile-design.md`](../specs/2026-12-05-report-hexagram-and-local-profile-design.md) 取代。后续实现与规范以该设计为当前权威。
+
 # 生命数字本地应用 · 阶段一：核心与本地界面 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

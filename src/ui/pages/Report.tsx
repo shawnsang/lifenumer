@@ -6,7 +6,8 @@ import { getHexagramByCombined } from '../../core/hexagrams'
 import { relationOf } from '../../core/wuxing'
 import { buildProfileContext } from '../../core/context'
 import { buildProfileMessages } from '../../llm/prompts'
-import { hasApiKey } from '../../llm/client'
+import { hasApiKey, getSettings } from '../../llm/client'
+import { buildLocalProfile } from '../../core/local-profile'
 import { useChatStream } from '../hooks/useChatStream'
 import { Hexagram, Trigram } from '../components/Hexagram'
 import { YaoBuildAnimation } from '../components/YaoBuildAnimation'
@@ -74,9 +75,14 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
   )
 
   const { text, status, error, start: startStream } = useChatStream()
-  const [needKey, setNeedKey] = useState(false)
+  const [configChecked, setConfigChecked] = useState(false)
+  const [modelAvailable, setModelAvailable] = useState(false)
   const [animationDone, setAnimationDone] = useState(false)
   const [followUpOpen, setFollowUpOpen] = useState(false)
+  const localProfile = useMemo(
+    () => buildLocalProfile({ innateXiang, acquiredXiang, hexagram, relation }),
+    [innateXiang, acquiredXiang, hexagram, relation],
+  )
 
   /**
    * 已经发起过生成的上下文文本。
@@ -88,30 +94,42 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
    */
   const startedRef = useRef<string | null>(null)
 
-  // 进入报告页：有 key 就开始生成，没有就引导去设置
+  // 完整配置才启动模型；检查期间保持中性，失败或未配置则使用纯本地画像。
   useEffect(() => {
     let alive = true
+    setConfigChecked(false)
+    setModelAvailable(false)
     void (async () => {
       try {
-        const has = await hasApiKey()
+        const [hasKey, settings] = await Promise.all([hasApiKey(), getSettings()])
         if (!alive) return
-        if (has) {
-          setNeedKey(false)
-          if (startedRef.current !== contextText) {
-            startedRef.current = contextText
-            startStream(buildProfileMessages(contextText))
-          }
-        } else {
-          setNeedKey(true)
+        const configured = hasKey && Boolean(settings.baseUrl.trim()) && Boolean(settings.model.trim())
+        setModelAvailable(configured)
+        setConfigChecked(true)
+        if (configured && startedRef.current !== contextText) {
+          startedRef.current = contextText
+          startStream(buildProfileMessages(contextText))
         }
       } catch {
-        if (alive) setNeedKey(true)
+        if (!alive) return
+        setModelAvailable(false)
+        setConfigChecked(true)
       }
     })()
     return () => {
       alive = false
     }
   }, [contextText, startStream])
+
+  const visibleProfile = !configChecked
+    ? ''
+    : !modelAvailable
+      ? localProfile
+      : text.trim()
+        ? text
+        : status === 'done' || status === 'error'
+          ? localProfile
+          : ''
 
   const innateGua = getGua(result.innate)
   const acquiredGua = getGua(result.acquired)
@@ -160,63 +178,60 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
 
         <div className="hexagram-block">
           <Hexagram
-            yao={hexagramYao(result.acquired, result.innate)}
+            yao={hexagramYao(result.innate, result.acquired)}
             label={`${hexagram.name}卦`}
           />
           <div className="hexagram-caption">
-            上{acquiredGua.name}下{innateGua.name}
+            上{innateGua.name}下{acquiredGua.name}
           </div>
         </div>
 
-        <h2 className="section-title">推演过程</h2>
-        <ol className="steps">
-          <li>
-            {result.digits.join(' + ')} = {result.sum}
-          </li>
-          <li>
-            先天数：{result.sum} ÷ 8 {remainderText(result.sum)} → {result.innate}（{innateGua.name}）
-          </li>
-          <li>归元：{rootChain.join(' → ')}</li>
-          <li>
-            后天数：{result.root} ÷ 8 {remainderText(result.root)} → {result.acquired}（{acquiredGua.name}）
-          </li>
-          <li>
-            组合数：{result.combined} → 上{acquiredGua.name}下{innateGua.name} = {hexagram.name}
-          </li>
-        </ol>
+        <details className="derivation">
+          <summary className="section-title">推演过程</summary>
+          <ol className="steps">
+            <li>
+              {result.digits.join(' + ')} = {result.sum}
+            </li>
+            <li>
+              先天数：{result.sum} ÷ 8 {remainderText(result.sum)} → {result.innate}（{innateGua.name}）
+            </li>
+            <li>归元：{rootChain.join(' → ')}</li>
+            <li>
+              后天数：{result.root} ÷ 8 {remainderText(result.root)} → {result.acquired}（{acquiredGua.name}）
+            </li>
+            <li>
+              组合数：{result.combined} → 上{innateGua.name}下{acquiredGua.name} = {hexagram.name}
+            </li>
+          </ol>
+        </details>
 
         <h2 className="section-title">人物画像</h2>
-        {needKey ? (
-          <div className="profile-empty">
-            <p>还没有配置 API key，无法生成画像。</p>
-            <button className="secondary-button" onClick={onOpenSettings}>
-              去设置
-            </button>
-          </div>
+        {!configChecked ? (
+          <p className="profile-status">正在检查模型配置……</p>
         ) : (
           <>
-            {!animationDone && (
+            {modelAvailable && !animationDone && (
               <YaoBuildAnimation
-                yao={hexagramYao(result.acquired, result.innate)}
+                yao={hexagramYao(result.innate, result.acquired)}
                 onDone={() => setAnimationDone(true)}
               />
             )}
-            {animationDone && (
-              <>
-                <ProfileView markdown={text} />
-                {status === 'streaming' && <p className="profile-status">正在写……</p>}
-                {status === 'error' && (
-                  <div className="profile-error">
-                    <p>{error}</p>
-                    <button
-                      className="secondary-button"
-                      onClick={() => startStream(buildProfileMessages(contextText))}
-                    >
-                      重新生成
-                    </button>
-                  </div>
-                )}
-              </>
+            {(!modelAvailable || animationDone) && visibleProfile && (
+              <ProfileView markdown={visibleProfile} />
+            )}
+            {modelAvailable && status === 'streaming' && animationDone && (
+              <p className="profile-status">正在写……</p>
+            )}
+            {modelAvailable && status === 'error' && (
+              <div className="profile-error">
+                <p>{error}</p>
+                <button
+                  className="secondary-button"
+                  onClick={() => startStream(buildProfileMessages(contextText))}
+                >
+                  重新生成
+                </button>
+              </div>
             )}
           </>
         )}
@@ -229,7 +244,7 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
         open={followUpOpen}
         onClose={() => setFollowUpOpen(false)}
         contextText={contextText}
-        profileText={text}
+        profileText={visibleProfile}
       />
     </div>
   )

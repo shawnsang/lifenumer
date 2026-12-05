@@ -7,19 +7,28 @@ import { getXiang } from '../core/xiang'
 import { Report } from '../ui/pages/Report'
 import { YaoBuildAnimation } from '../ui/components/YaoBuildAnimation'
 import { ProfileView } from '../ui/components/ProfileView'
-import { hasApiKey, streamChat } from '../llm/client'
+import { getSettings, hasApiKey, streamChat } from '../llm/client'
+import type { AppSettings } from '../llm/types'
 
 vi.mock('../llm/client', async () => {
   const actual = await vi.importActual<typeof import('../llm/client')>('../llm/client')
   return {
     ...actual,
     hasApiKey: vi.fn(async () => false),
+    getSettings: vi.fn(async () => ({ baseUrl: '', model: '', theme: 'xuanzhi' })),
     streamChat: vi.fn(async () => {}),
   }
 })
 
 const mockedHasApiKey = vi.mocked(hasApiKey)
+const mockedGetSettings = vi.mocked(getSettings)
 const mockedStreamChat = vi.mocked(streamChat)
+
+const COMPLETE_SETTINGS: AppSettings = {
+  baseUrl: 'https://example.test/v1',
+  model: 'test-model',
+  theme: 'xuanzhi',
+}
 
 const noop = () => {}
 
@@ -92,7 +101,7 @@ function forbiddenXiangValues(n: number): string[] {
  * 页面里出现的一切可见文本与属性值：
  * 只读 textContent 会对 aria-label、title、alt 等属性内的泄漏失明。
  */
-function renderedContent(container: HTMLElement): string {
+function renderedContent(container: Element): string {
   const parts: string[] = [container.textContent ?? '']
   const walk = (el: Element) => {
     for (const attr of Array.from(el.attributes)) parts.push(attr.value)
@@ -116,6 +125,8 @@ const DATES_COVERING_ALL_GUA: ReadonlyArray<readonly [number, number, number]> =
 beforeEach(() => {
   mockedHasApiKey.mockReset()
   mockedHasApiKey.mockResolvedValue(false)
+  mockedGetSettings.mockReset()
+  mockedGetSettings.mockResolvedValue(COMPLETE_SETTINGS)
   mockedStreamChat.mockReset()
   mockedStreamChat.mockResolvedValue(undefined)
 })
@@ -127,7 +138,15 @@ describe('Report 渲染', () => {
       /^1990年5月15日 · 男 · \d+ 周岁$/,
     )
     expect(container.querySelector('.report-number')?.textContent).toBe('63')
-    expect(container.querySelector('.report-hexname')?.textContent).toBe('火水未济')
+    expect(container.querySelector('.report-hexname')?.textContent).toBe('水火既济')
+  })
+
+  it('组合数首位先天数作上卦：1990-09-09 显示风天小畜与正确推演', async () => {
+    const { container } = await renderReport(1990, 9, 9)
+    expect(container.querySelector('.report-number')?.textContent).toBe('51')
+    expect(container.querySelector('.report-hexname')?.textContent).toBe('风天小畜')
+    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上巽下乾')
+    expect(texts(container, '.steps li')[4]).toBe('组合数：51 → 上巽下乾 = 风天小畜')
   })
 
   it('先后天卦名与五行、关系文案', async () => {
@@ -136,7 +155,29 @@ describe('Report 渲染', () => {
     expect(texts(container, '.gua-meta')).toEqual(['先天 · 水', '后天 · 火'])
     expect(container.querySelector('.gua-relation-text')?.textContent).toBe('水克火')
     expect(container.querySelector('.gua-relation-sub')?.textContent).toBe('体克用')
-    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上离下坎')
+    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上坎下离')
+  })
+
+  it('推演过程默认折叠，可通过原生摘要展开完整五步', async () => {
+    const { container } = await renderReport(1990, 5, 15)
+    const details = container.querySelector('details')
+    const summary = details?.querySelector('summary')
+    const expectedLines = [
+      '1 + 9 + 9 + 0 + 0 + 5 + 1 + 5 = 30',
+      '先天数：30 ÷ 8 余 6 → 6（坎）',
+      '归元：30 → 3',
+      '后天数：3 ÷ 8 余 3 → 3（离）',
+      '组合数：63 → 上坎下离 = 水火既济',
+    ]
+
+    expect(details).toBeInTheDocument()
+    expect(summary).toHaveTextContent('推演过程')
+    expect(details?.open).toBe(false)
+    expect(texts(details!, '.steps li')).toEqual(expectedLines)
+
+    fireEvent.click(summary!)
+    expect(details?.open).toBe(true)
+    expect(texts(details!, '.steps li')).toEqual(expectedLines)
   })
 
   it('推演过程五步（归元一步时只显示一步）', async () => {
@@ -146,20 +187,21 @@ describe('Report 渲染', () => {
       '先天数：30 ÷ 8 余 6 → 6（坎）',
       '归元：30 → 3',
       '后天数：3 ÷ 8 余 3 → 3（离）',
-      '组合数：63 → 上离下坎 = 火水未济',
+      '组合数：63 → 上坎下离 = 水火既济',
     ])
   })
 
   it('归元多步时显示完整过程链，余 0 作 8 不与余数叠加', async () => {
     const { container } = await renderReport(1999, 9, 29)
     expect(container.querySelector('.report-number')?.textContent).toBe('83')
-    expect(container.querySelector('.report-hexname')?.textContent).toBe('火地晋')
+    expect(container.querySelector('.report-hexname')?.textContent).toBe('地火明夷')
+    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上坤下离')
     expect(texts(container, '.steps li')).toEqual([
       '1 + 9 + 9 + 9 + 0 + 9 + 2 + 9 = 48',
       '先天数：48 ÷ 8 余 0 作 8 → 8（坤）',
       '归元：48 → 12 → 3',
       '后天数：3 ÷ 8 余 3 → 3（离）',
-      '组合数：83 → 上离下坤 = 火地晋',
+      '组合数：83 → 上坤下离 = 地火明夷',
     ])
     expect(container.textContent).not.toContain('余 0（余 0 作 8）')
   })
@@ -168,7 +210,12 @@ describe('Report 渲染', () => {
     const covered = new Set<number>()
     for (const [year, month, day] of DATES_COVERING_ALL_GUA) {
       const { container, unmount } = await renderReport(year, month, day)
-      const content = renderedContent(container)
+      const reportContent = container.querySelector('main.report')!
+      const profile = reportContent.querySelector('.profile')
+      const profileContent = profile ? renderedContent(profile) : ''
+      const outsideProfile = reportContent.cloneNode(true) as HTMLElement
+      outsideProfile.querySelector('.profile')?.remove()
+      const content = renderedContent(outsideProfile)
       const { innate, acquired } = calculateLifeNumber(year, month, day)
       covered.add(innate)
       covered.add(acquired)
@@ -182,6 +229,9 @@ describe('Report 渲染', () => {
           )
         }
       }
+      expect(profileContent).not.toMatch(/说卦传|汉代象数|邵雍先天|乾，健也|坤，顺也/)
+      expect(profileContent).not.toMatch(/\"(?:source|quotes|virtue|family|direction|body|animal|plant|season|color)\"\s*:/)
+      expect(profileContent).not.toContain('引自')
       unmount()
     }
     // 守卫必须覆盖 8 卦全覆盖，否则将来新增卦数时这条守卫会形同虚设
@@ -208,10 +258,13 @@ describe('Report 渲染', () => {
     expect(screen.getByRole('dialog', { name: '追问' })).toBeInTheDocument()
   })
 
-  it('没有 API key 时引导去设置，不发请求', async () => {
-    await renderReport(1990, 5, 15)
-    expect(screen.getByText('还没有配置 API key，无法生成画像。')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '去设置' })).toBeInTheDocument()
+  it('没有 API key 时显示本地画像且报告可继续追问', async () => {
+    const { container } = await renderReport(1990, 5, 15)
+    expect(screen.getByText(/面对复杂情形时/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '去设置' })).toBeNull()
+    expect(container.querySelector('.profile')?.textContent).not.toContain('还没有配置')
+    expect(screen.queryByText('正在检查模型配置……')).toBeNull()
+    expect(screen.getByRole('button', { name: '继续追问' })).toBeInTheDocument()
     expect(mockedStreamChat).not.toHaveBeenCalled()
   })
 })
@@ -262,6 +315,7 @@ describe('画像生成的时序', () => {
   it('严格模式下只发起一次画像请求', async () => {
     vi.useFakeTimers()
     mockedHasApiKey.mockResolvedValue(true)
+    mockedGetSettings.mockResolvedValue(COMPLETE_SETTINGS)
     mockedStreamChat.mockImplementation(async () => {})
     render(
       <StrictMode>
@@ -278,6 +332,7 @@ describe('画像生成的时序', () => {
   it('流式先结束、动画还在播：动画播完后显示完整画像', async () => {
     vi.useFakeTimers()
     mockedHasApiKey.mockResolvedValue(true)
+    mockedGetSettings.mockResolvedValue(COMPLETE_SETTINGS)
     mockedStreamChat.mockImplementation(async (_request, callbacks) => {
       callbacks.onChunk('## 核心性格\n\n外柔内刚。')
       callbacks.onDone()
@@ -298,6 +353,7 @@ describe('画像生成的时序', () => {
   it('动画先结束、流式还在跑：显示已到达的部分文本与「正在写……」', async () => {
     vi.useFakeTimers()
     mockedHasApiKey.mockResolvedValue(true)
+    mockedGetSettings.mockResolvedValue(COMPLETE_SETTINGS)
     mockedStreamChat.mockImplementation(async (_request, callbacks) => {
       // 只给一段内容，不结束：流还在跑
       callbacks.onChunk('已经写好的一段。')
@@ -313,6 +369,7 @@ describe('画像生成的时序', () => {
   it('流式出错：显示错误与「重新生成」，重新生成不重播动画', async () => {
     vi.useFakeTimers()
     mockedHasApiKey.mockResolvedValue(true)
+    mockedGetSettings.mockResolvedValue(COMPLETE_SETTINGS)
     mockedStreamChat.mockImplementation(async (_request, callbacks) => {
       callbacks.onError('网络中断')
     })

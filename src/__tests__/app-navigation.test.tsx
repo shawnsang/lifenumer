@@ -25,13 +25,13 @@ describe('App 视图流转', () => {
     fireEvent.change(screen.getByLabelText('出生日期'), { target: { value: '1990-05-15' } })
     fireEvent.click(screen.getByRole('radio', { name: '男' }))
     fireEvent.click(buttonByText('起卦'))
-    expect(screen.getByRole('heading', { name: '推演过程' })).toBeTruthy()
+    expect(screen.getByText('推演过程').tagName.toLowerCase()).toBe('summary')
 
     fireEvent.click(buttonByText('设置'))
     expect(screen.getByRole('heading', { name: '主题' })).toBeTruthy()
     fireEvent.click(buttonByText('返回'))
     // 返回报告页而不是首页
-    expect(screen.getByRole('heading', { name: '推演过程' })).toBeTruthy()
+    expect(screen.getByText('推演过程').tagName.toLowerCase()).toBe('summary')
     expect(screen.queryByRole('heading', { name: '起卦' })).toBeNull()
   })
 })

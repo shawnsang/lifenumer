@@ -35,10 +35,10 @@ export function getGua(n: number): Gua {
 
 /**
  * 组合卦的六爻，自下而上：下卦三爻在前，上卦三爻在后。
- * 约定：先天数作下卦，后天数作上卦。
+ * 约定：先天数作上卦，后天数作下卦。
  *
- * @param upper 上卦（后天数）
- * @param lower 下卦（先天数）
+ * @param upper 上卦（先天数）
+ * @param lower 下卦（后天数）
  */
 export function hexagramYao(upper: number, lower: number): Yao[] {
   return [...getGua(lower).yao, ...getGua(upper).yao]

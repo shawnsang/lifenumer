@@ -2597,6 +2597,10 @@ export interface StreamCallbacks {
  *
  * 事件监听必须先于命令注册：Rust 侧可能在命令返回后极快就推来第一个 chunk，
  * 而 requestId 由前端生成，所以先监听再 invoke 不会漏内容。
+ *
+ * 监听器不能在 finally 里解除：Rust 的 `chat_stream` 是 spawn 后台跑、立即返回，
+ * finally 会在命令返回时立刻执行，把三个监听器全解除掉，之后推来的
+ * chunk / done / error 全部丢失。所以改为在 done / error / invoke 失败时解除。
  */
 export async function streamChat(
   request: ChatRequestPayload,
@@ -2604,6 +2608,13 @@ export async function streamChat(
 ): Promise<void> {
   needTauri()
   const unlisteners: Array<() => void> = []
+  let settled = false
+  // 只解除一次；done / error / invoke 失败三条路径都会走到
+  const cleanup = (): void => {
+    if (settled) return
+    settled = true
+    unlisteners.forEach((unlisten) => unlisten())
+  }
   try {
     unlisteners.push(
       await listen<{ requestId: string; text: string }>('llm://chunk', (event) => {
@@ -2616,6 +2627,7 @@ export async function streamChat(
       await listen<{ requestId: string }>('llm://done', (event) => {
         if (event.payload.requestId === request.requestId) {
           callbacks.onDone()
+          cleanup()
         }
       }),
     )
@@ -2623,14 +2635,14 @@ export async function streamChat(
       await listen<{ requestId: string; message: string }>('llm://error', (event) => {
         if (event.payload.requestId === request.requestId) {
           callbacks.onError(event.payload.message)
+          cleanup()
         }
       }),
     )
     await invoke('chat_stream', { request })
   } catch (error) {
     callbacks.onError(error instanceof Error ? error.message : String(error))
-  } finally {
-    unlisteners.forEach((unlisten) => unlisten())
+    cleanup()
   }
 }
 

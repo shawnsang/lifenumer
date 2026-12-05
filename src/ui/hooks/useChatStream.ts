@@ -8,6 +8,7 @@ export interface UseChatStream {
   text: string
   status: StreamStatus
   error: string | null
+  completedRequests: number
   start(messages: ChatMessage[]): void
   reset(): void
 }
@@ -21,6 +22,7 @@ export function useChatStream(): UseChatStream {
   const [text, setText] = useState('')
   const [status, setStatus] = useState<StreamStatus>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [completedRequests, setCompletedRequests] = useState(0)
   const generation = useRef(0)
 
   const start = useCallback((messages: ChatMessage[]) => {
@@ -39,6 +41,7 @@ export function useChatStream(): UseChatStream {
         onDone: () => {
           if (generation.current !== current) return
           setStatus('done')
+          setCompletedRequests((previous) => previous + 1)
         },
         onError: (message) => {
           if (generation.current !== current) return
@@ -56,5 +59,5 @@ export function useChatStream(): UseChatStream {
     setStatus('idle')
   }, [])
 
-  return { text, status, error, start, reset }
+  return { text, status, error, completedRequests, start, reset }
 }

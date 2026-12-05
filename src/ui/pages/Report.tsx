@@ -11,6 +11,7 @@ import { useChatStream } from '../hooks/useChatStream'
 import { Hexagram, Trigram } from '../components/Hexagram'
 import { YaoBuildAnimation } from '../components/YaoBuildAnimation'
 import { ProfileView } from '../components/ProfileView'
+import { FollowUpPanel } from '../panels/FollowUpPanel'
 import type { Birth } from '../types'
 
 interface Props {
@@ -75,6 +76,7 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
   const { text, status, error, start: startStream } = useChatStream()
   const [needKey, setNeedKey] = useState(false)
   const [animationDone, setAnimationDone] = useState(false)
+  const [followUpOpen, setFollowUpOpen] = useState(false)
 
   /**
    * 已经发起过生成的上下文文本。
@@ -218,7 +220,17 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
             )}
           </>
         )}
+        <button className="secondary-button" onClick={() => setFollowUpOpen(true)}>
+          继续追问
+        </button>
       </main>
+
+      <FollowUpPanel
+        open={followUpOpen}
+        onClose={() => setFollowUpOpen(false)}
+        contextText={contextText}
+        profileText={text}
+      />
     </div>
   )
 }

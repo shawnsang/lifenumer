@@ -199,6 +199,15 @@ describe('Report 渲染', () => {
     expect(container.querySelectorAll('main.page')).toHaveLength(0)
   })
 
+  it('显示追问入口并能打开追问面板', async () => {
+    await renderReport(1990, 5, 15)
+    expect(screen.getByRole('button', { name: '继续追问' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '追问' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '继续追问' }))
+    expect(screen.getByRole('dialog', { name: '追问' })).toBeInTheDocument()
+  })
+
   it('没有 API key 时引导去设置，不发请求', async () => {
     await renderReport(1990, 5, 15)
     expect(screen.getByText('还没有配置 API key，无法生成画像。')).toBeInTheDocument()

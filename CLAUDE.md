@@ -36,10 +36,22 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - `prompts.ts` — **只负责把上面的数据拼成提示词**，不写具体内容
 - `sections.ts` — 画像 Markdown 分节与行内标记解析
 
+### 模型接入（src/llm/、src-tauri/src/llm/）
+- `prompts.ts` — 系统提示词与画像/追问消息构造
+- `sections.ts` — Markdown 分节与行内加粗解析（不引第三方 Markdown 库）
+- `client.ts` — 前端调 Tauri 命令、订阅流式事件
+- `providers.ts` — 服务商接口地址预设
+- Rust 侧 `llm/request.rs` — 请求构造；`llm/sse.rs` — SSE 增量解析；`llm/client.rs` — 流式代理
+
 ### 界面（src/ui/）
 - `theme/` — 三套主题（宣纸墨色、玄黑夜金、青瓷淡彩）
 - `components/` — SVG 卦象组件
 - `pages/` — 首页、报告页、设置页
+
+### 持久化
+- API key → 系统钥匙串（桌面 `keyring` v1；Android `keyring-core` + `android-native-keyring-store`）
+- 接口地址、模型名、主题 → `tauri-plugin-store`
+- 测算结果、画像正文、对话历史一律只在内存，不持久化
 
 ### 关键约定
 - 计算公式：先天数 = 出生日期各位数字之和 % 8（余 0 作 8）；后天数 = 数字和归元到个位后 % 8（余 0 作 8）；组合数 = 先天数与后天数拼接
@@ -49,6 +61,8 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - **内容文件化**：取象知识、画像结构、写作规则都分类存放在独立代码文件里，方便持续优化与扩充；提示词只由这些文件拼装，不把内容写死在提示词里
 - 不做年龄阶段模型（易经无据）
 - 不缓存测算结果与对话记录
+- 流式事件：`llm://chunk` / `llm://done` / `llm://error`，requestId 由前端生成并随命令传入
+- Rust 命令参数与前端字段一律 camelCase
 
 ## 设计文档
 

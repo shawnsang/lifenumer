@@ -83,7 +83,7 @@ describe('XIANG', () => {
   })
 
   it('引述只作知识底座，不含卦象字符', () => {
-    const trigramChars = '☰☱☲☳☴☵☶☷'
+    const trigramChars = '\u2630\u2631\u2632\u2633\u2634\u2635\u2636\u2637'
     for (let n = 1; n <= 8; n++) {
       for (const quote of getXiang(n).quotes) {
         for (const ch of trigramChars) {

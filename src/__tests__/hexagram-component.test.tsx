@@ -25,7 +25,7 @@ describe('Hexagram', () => {
 
 describe('src 源码', () => {
   it('不含卦象字符', () => {
-    const trigramChars = '☰☱☲☳☴☵☶☷'
+    const trigramChars = '\u2630\u2631\u2632\u2633\u2634\u2635\u2636\u2637'
     const paths = Object.keys(UI_SOURCES).filter((p) => !p.includes('__tests__'))
     // glob 若一条都没匹配上，这条守护就形同虚设
     expect(paths.length).toBeGreaterThan(0)

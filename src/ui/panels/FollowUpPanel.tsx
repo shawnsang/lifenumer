@@ -16,18 +16,33 @@ interface Props {
 export function FollowUpPanel({ open, onClose, contextText, profileText }: Props) {
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [history, setHistory] = useState<ChatMessage[]>([])
   const { text, status, error, completedRequests, start } = useChatStream()
   const answeredRequestIdRef = useRef(0)
+  const pendingQuestionRef = useRef<string | null>(null)
 
-  // 回答完成后写回消息列表，按完成请求序号去重以兼容 StrictMode effect 重放。
+  // 只有成功完成的请求才作为 user / assistant 完整轮次进入后续模型上下文。
   useEffect(() => {
+    const pendingQuestion = pendingQuestionRef.current
     if (
       status === 'done' &&
       text &&
+      pendingQuestion &&
       completedRequests > answeredRequestIdRef.current
     ) {
       answeredRequestIdRef.current = completedRequests
+      pendingQuestionRef.current = null
       setMessages((prev) => [...prev, { role: 'assistant', content: text }])
+      setHistory((prev) =>
+        trimHistory(
+          [
+            ...prev,
+            { role: 'user', content: pendingQuestion },
+            { role: 'assistant', content: text },
+          ],
+          7,
+        ),
+      )
     }
   }, [completedRequests, status, text])
 
@@ -39,10 +54,11 @@ export function FollowUpPanel({ open, onClose, contextText, profileText }: Props
     const payload = buildFollowUpMessages({
       contextText,
       profileText,
-      history: trimHistory(messages),
+      history: trimHistory(history, 7),
       question: q,
     })
     setMessages((prev) => [...prev, { role: 'user', content: q }])
+    pendingQuestionRef.current = q
     setQuestion('')
     start(payload)
   }

@@ -1,9 +1,16 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { calculateAge, calculateLifeNumber } from '../../core/life-number'
 import { getGua, hexagramYao } from '../../core/bagua'
 import { getXiang } from '../../core/xiang'
 import { getHexagramByCombined } from '../../core/hexagrams'
 import { relationOf } from '../../core/wuxing'
+import { buildProfileContext } from '../../core/context'
+import { buildProfileMessages } from '../../llm/prompts'
+import { hasApiKey } from '../../llm/client'
+import { useChatStream } from '../hooks/useChatStream'
 import { Hexagram, Trigram } from '../components/Hexagram'
+import { YaoBuildAnimation } from '../components/YaoBuildAnimation'
+import { ProfileView } from '../components/ProfileView'
 import type { Birth } from '../types'
 
 interface Props {
@@ -36,17 +43,78 @@ function digitalRootChain(n: number): number[] {
 
 export function Report({ birth, onBack, onOpenSettings }: Props) {
   const { year, month, day, gender } = birth
-  const result = calculateLifeNumber(year, month, day)
-  const age = calculateAge(year, month, day)
+
+  // 派生数据必须 memo：否则每次渲染都是新对象，
+  // 下游 contextText 会跟着变，画像会被反复重新生成。
+  const derived = useMemo(() => {
+    const result = calculateLifeNumber(year, month, day)
+    const age = calculateAge(year, month, day)
+    const innateXiang = getXiang(result.innate)
+    const acquiredXiang = getXiang(result.acquired)
+    const relation = relationOf(innateXiang.element.value, acquiredXiang.element.value)
+    const hexagram = getHexagramByCombined(result.combined)
+    return { result, age, innateXiang, acquiredXiang, relation, hexagram }
+  }, [year, month, day])
+
+  const { result, age, innateXiang, acquiredXiang, relation, hexagram } = derived
+
+  const contextText = useMemo(
+    () =>
+      buildProfileContext({
+        result,
+        age,
+        gender,
+        innateXiang,
+        acquiredXiang,
+        relation,
+        hexagram,
+      }),
+    [result, age, gender, innateXiang, acquiredXiang, relation, hexagram],
+  )
+
+  const { text, status, error, start: startStream } = useChatStream()
+  const [needKey, setNeedKey] = useState(false)
+  const [animationDone, setAnimationDone] = useState(false)
+
+  /**
+   * 已经发起过生成的上下文文本。
+   *
+   * 严格模式下挂载副作用会跑两遍，没有这道闸就会发出两次请求，
+   * 白白多烧一遍 token。alive 标记只能拦住「卸载后还在写状态」，
+   * 拦不住两次都在场的副作用，所以这里再记一次已发起的上下文：
+   * 同一段上下文只发一次，上下文变了才发新的一次。
+   */
+  const startedRef = useRef<string | null>(null)
+
+  // 进入报告页：有 key 就开始生成，没有就引导去设置
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const has = await hasApiKey()
+        if (!alive) return
+        if (has) {
+          setNeedKey(false)
+          if (startedRef.current !== contextText) {
+            startedRef.current = contextText
+            startStream(buildProfileMessages(contextText))
+          }
+        } else {
+          setNeedKey(true)
+        }
+      } catch {
+        if (alive) setNeedKey(true)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [contextText, startStream])
 
   const innateGua = getGua(result.innate)
   const acquiredGua = getGua(result.acquired)
-  const innateElement = getXiang(result.innate).element.value
-  const acquiredElement = getXiang(result.acquired).element.value
-
-  // 先天作下卦、后天作上卦
-  const hexagram = getHexagramByCombined(result.combined)
-  const relation = relationOf(innateElement, acquiredElement)
+  const innateElement = innateXiang.element.value
+  const acquiredElement = acquiredXiang.element.value
   const rootChain = digitalRootChain(result.sum)
 
   return (
@@ -106,9 +174,7 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
           <li>
             先天数：{result.sum} ÷ 8 {remainderText(result.sum)} → {result.innate}（{innateGua.name}）
           </li>
-          <li>
-            归元：{rootChain.join(' → ')}
-          </li>
+          <li>归元：{rootChain.join(' → ')}</li>
           <li>
             后天数：{result.root} ÷ 8 {remainderText(result.root)} → {result.acquired}（{acquiredGua.name}）
           </li>
@@ -116,6 +182,42 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
             组合数：{result.combined} → 上{acquiredGua.name}下{innateGua.name} = {hexagram.name}
           </li>
         </ol>
+
+        <h2 className="section-title">人物画像</h2>
+        {needKey ? (
+          <div className="profile-empty">
+            <p>还没有配置 API key，无法生成画像。</p>
+            <button className="secondary-button" onClick={onOpenSettings}>
+              去设置
+            </button>
+          </div>
+        ) : (
+          <>
+            {!animationDone && (
+              <YaoBuildAnimation
+                yao={hexagramYao(result.acquired, result.innate)}
+                onDone={() => setAnimationDone(true)}
+              />
+            )}
+            {animationDone && (
+              <>
+                <ProfileView markdown={text} />
+                {status === 'streaming' && <p className="profile-status">正在写……</p>}
+                {status === 'error' && (
+                  <div className="profile-error">
+                    <p>{error}</p>
+                    <button
+                      className="secondary-button"
+                      onClick={() => startStream(buildProfileMessages(contextText))}
+                    >
+                      重新生成
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
       </main>
     </div>
   )

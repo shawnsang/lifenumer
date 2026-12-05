@@ -137,4 +137,21 @@ describe('App 主题持久化', () => {
     expect(mockedUpdate).toHaveBeenCalledWith({ theme: 'xuanjin' })
     expect(currentTheme()).toBe('xuanjin')
   })
+
+  it('启动配置迟到时不回滚用户刚选择的主题', async () => {
+    const get = deferred<AppSettings>()
+    mockedGet.mockReturnValue(get.promise)
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '设置' }))
+    fireEvent.click(screen.getByRole('button', { name: /玄黑夜金/ }))
+    expect(currentTheme()).toBe('xuanjin')
+
+    await act(async () => {
+      get.resolve({ baseUrl: '', model: '', theme: 'xuanzhi' })
+      await Promise.resolve()
+    })
+
+    expect(currentTheme()).toBe('xuanjin')
+  })
 })

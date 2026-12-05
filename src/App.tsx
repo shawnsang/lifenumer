@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Home } from './ui/pages/Home'
 import { Report } from './ui/pages/Report'
 import { Settings } from './ui/pages/Settings'
@@ -23,6 +23,7 @@ export default function App() {
   const [settingsSource, setSettingsSource] = useState<SettingsSource>('home')
   const [birth, setBirth] = useState<Birth | null>(null)
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME)
+  const themeChangedRef = useRef(false)
 
   // 启动时从应用配置存储恢复主题
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function App() {
     void (async () => {
       try {
         const settings = await getSettings()
-        if (!alive) return
+        if (!alive || themeChangedRef.current) return
         if (isThemeId(settings.theme)) {
           setTheme(settings.theme)
         }
@@ -53,6 +54,7 @@ export default function App() {
    * 读改写走 updateSettings 的串行链，避免与设置页的保存互相覆盖。
    */
   const changeTheme = useCallback((next: ThemeId) => {
+    themeChangedRef.current = true
     setTheme(next)
     void updateSettings({ theme: next }).catch(() => {
       // 写回失败不影响本次切换

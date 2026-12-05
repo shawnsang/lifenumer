@@ -71,3 +71,20 @@ input { border: none; outline: none; background: none; font: inherit; color: inh
 
 .steps { list-style: none; font-size: 15px; line-height: 1.8; }
 .steps li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+.secondary-button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0 14px;
+  margin: 8px 8px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.secondary-button:disabled { opacity: 0.5; cursor: default; }
+.settings-actions { display: flex; flex-wrap: wrap; margin-top: 12px; }
+.field-note { font-size: 13px; color: var(--ink-2); margin-top: 12px; }

@@ -23,9 +23,29 @@ export async function getSettings(): Promise<AppSettings> {
   }
 }
 
+/** 串行写链：把「读-改-写」整体放进临界区，避免两条写入路径交错覆盖 */
+let writeChain: Promise<unknown> = Promise.resolve()
+
 export async function saveSettings(settings: AppSettings): Promise<void> {
   needTauri()
   await invoke('save_settings', { settings })
+}
+
+/**
+ * 局部更新配置：只改 patch 里的字段，其余保持存储里的现值。
+ *
+ * 读与写必须落在同一条串行链上：Tauri 的 command 跑在线程池上、可并发无序，
+ * 而配置存储是「后落盘者覆盖文件」。两条写入路径（切主题 / 保存表单）
+ * 若各自读改写，就会互相覆盖——界面显示新值、落盘却是旧值，下次启动才暴露。
+ */
+export function updateSettings(patch: Partial<AppSettings>): Promise<void> {
+  const next = writeChain.then(async () => {
+    const current = await getSettings()
+    await saveSettings({ ...current, ...patch })
+  })
+  // 失败的写入不阻断后续写入，只把错误交给调用方
+  writeChain = next.catch(() => undefined)
+  return next
 }
 
 export async function setApiKey(key: string): Promise<void> {

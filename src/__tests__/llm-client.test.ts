@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSettings, hasApiKey, saveSettings, streamChat } from '../llm/client'
+import { getSettings, hasApiKey, saveSettings, streamChat, updateSettings } from '../llm/client'
 
 const invoke = vi.fn()
 const listen = vi.fn()
@@ -166,5 +166,59 @@ describe('llm client', () => {
     // done 之后才到的迟到 chunk 不应再被接收
     handlers['llm://chunk']?.({ payload: { requestId: 'r1', text: '迟到' } })
     expect(chunks).toEqual(['甲'])
+  })
+})
+
+describe('updateSettings 串行写链', () => {
+  beforeEach(() => {
+    invoke.mockReset()
+    listen.mockReset()
+    listen.mockResolvedValue(() => {})
+    // 让 isTauri() 判定为真
+    ;(globalThis as { window?: unknown }).window = globalThis
+    Object.defineProperty(globalThis, '__TAURI_INTERNALS__', {
+      value: {},
+      configurable: true,
+    })
+  })
+
+  it('两次调用的读改写不交错：后一次读发生在前一次写之后', async () => {
+    // 模拟配置存储：set 立刻改内存，save 落盘
+    const store = { baseUrl: 'https://a/v1', model: 'm1', theme: 'xuanzhi' }
+    const calls: string[] = []
+    let getCount = 0
+    let releaseFirstGet!: () => void
+    const firstGetGate = new Promise<void>((res) => {
+      releaseFirstGet = () => res()
+    })
+
+    invoke.mockImplementation(async (cmd: string, args?: { settings?: typeof store }) => {
+      calls.push(cmd)
+      if (cmd === 'get_settings') {
+        getCount += 1
+        // 第一次读卡住，逼出「第二条读是否抢跑」
+        if (getCount === 1) await firstGetGate
+        return { ...store }
+      }
+      if (cmd === 'save_settings') {
+        Object.assign(store, args?.settings ?? {})
+        return null
+      }
+      return null
+    })
+
+    const p1 = updateSettings({ theme: 'xuanjin' })
+    const p2 = updateSettings({ model: 'm2' })
+
+    // 第一次读还没返回时，第二次读不能发出去
+    await new Promise((r) => setTimeout(r, 0))
+    expect(calls.filter((c) => c === 'get_settings')).toHaveLength(1)
+
+    releaseFirstGet()
+    await Promise.all([p1, p2])
+
+    expect(calls).toEqual(['get_settings', 'save_settings', 'get_settings', 'save_settings'])
+    // 第二次写入建立在第一次写入之上：先写的主题不会被回退
+    expect(store).toEqual({ baseUrl: 'https://a/v1', model: 'm2', theme: 'xuanjin' })
   })
 })

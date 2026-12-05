@@ -4,7 +4,7 @@ import { Report } from './ui/pages/Report'
 import { Settings } from './ui/pages/Settings'
 import { DEFAULT_THEME, THEMES, type ThemeId } from './ui/theme/themes'
 import type { Birth } from './ui/types'
-import { getSettings, saveSettings } from './llm/client'
+import { getSettings, updateSettings } from './llm/client'
 
 type View = 'home' | 'report' | 'settings'
 /** 设置页有两个入口（首页、报告页），返回时回到来源视图 */
@@ -50,17 +50,13 @@ export default function App() {
   /**
    * 切主题同时写回配置存储。
    * 必须「读改写」：直接写空地址会抹掉用户已填的接口地址与模型名。
+   * 读改写走 updateSettings 的串行链，避免与设置页的保存互相覆盖。
    */
   const changeTheme = useCallback((next: ThemeId) => {
     setTheme(next)
-    void (async () => {
-      try {
-        const current = await getSettings()
-        await saveSettings({ baseUrl: current.baseUrl, model: current.model, theme: next })
-      } catch {
-        // 写回失败不影响本次切换
-      }
-    })()
+    void updateSettings({ theme: next }).catch(() => {
+      // 写回失败不影响本次切换
+    })
   }, [])
 
   function openSettings(from: SettingsSource) {

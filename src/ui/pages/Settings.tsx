@@ -3,9 +3,9 @@ import {
   clearApiKey,
   getSettings,
   hasApiKey,
-  saveSettings,
   setApiKey,
   testConnection,
+  updateSettings,
 } from '../../llm/client'
 import { PROVIDERS } from '../../llm/providers'
 import { THEMES, type ThemeId } from '../theme/themes'
@@ -75,7 +75,7 @@ export function Settings({ theme, onThemeChange, onBack }: Props) {
       return
     }
     try {
-      await saveSettings({ baseUrl: trimmedBaseUrl, model: model.trim(), theme })
+      await updateSettings({ baseUrl: trimmedBaseUrl, model: model.trim(), theme })
       setMessage('配置已保存')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

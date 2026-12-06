@@ -10,8 +10,23 @@ body {
 button { cursor: pointer; border: none; background: none; font: inherit; color: inherit; }
 input { border: none; outline: none; background: none; font: inherit; color: inherit; }
 
-.page { max-width: 480px; margin: 0 auto; min-height: 100%; padding: 0 16px 32px; }
-.topbar { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+/* 移动端顶栏要避开系统状态栏，页面底部要避开手势条。
+   env(safe-area-inset-*) 在 iOS 与新版 Android WebView 上直接给出内边距；
+   老版本 Android WebView 读不到，由原生层把真实内边距写进同名变量（内联样式优先级更高）。 */
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* 触屏设备上即使取不到系统内边距，也先留出状态栏的最小高度，别让按钮压在状态栏下面 */
+@media (pointer: coarse) {
+  :root { --safe-area-top: max(env(safe-area-inset-top, 0px), 24px); }
+}
+
+.page { max-width: 480px; margin: 0 auto; min-height: 100%; padding: 0 16px calc(32px + var(--safe-area-bottom)); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: calc(52px + var(--safe-area-top)); padding-top: var(--safe-area-top);
+}
 .topbar-title { font-size: 13px; letter-spacing: 0.25em; color: var(--ink-2); }
 .topbar-link { font-size: 13px; color: var(--ink-2); min-width: 44px; min-height: 44px; }
 .topbar-spacer { min-width: 44px; }
@@ -139,13 +154,24 @@ input { border: none; outline: none; background: none; font: inherit; color: inh
 
 .settings { padding-top: 24px; }
 .section-title { font-size: 12px; letter-spacing: 0.4em; color: var(--ink-2); margin-bottom: 12px; font-weight: 400; }
-.theme-item {
-  display: block; width: 100%; text-align: left; padding: 14px 16px; margin-bottom: 8px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+/* 主题：三项挤在同一个列表里，一行一个，比三张卡片省掉一半高度 */
+.theme-list {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden;
 }
-.theme-item.active { border-color: var(--accent); }
-.theme-name { display: block; font-size: 16px; }
-.theme-desc { display: block; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+.theme-row {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px 14px; text-align: left;
+  border-top: 1px solid var(--line);
+}
+.theme-row:first-child { border-top: none; }
+.theme-name { flex: 0 0 auto; font-size: 15px; }
+.theme-row.active .theme-name { color: var(--accent); }
+.theme-desc { flex: 1 1 auto; font-size: 12px; color: var(--ink-2); text-align: right; }
+.theme-mark {
+  flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); opacity: 0;
+}
+.theme-row.active .theme-mark { opacity: 1; }
 
 .report-meta { text-align: center; font-size: 13px; color: var(--ink-2); margin-top: 8px; }
 .report-number { text-align: center; font-size: 64px; line-height: 1.1; letter-spacing: 0.06em; font-weight: 600; margin-top: 4px; }
@@ -207,7 +233,7 @@ input { border: none; outline: none; background: none; font: inherit; color: inh
   flex-direction: column;
   background: var(--surface);
   border-top: 1px solid var(--line);
-  padding: 12px 16px 16px;
+  padding: 12px 16px calc(16px + var(--safe-area-bottom));
   z-index: 20;
 }
 .followup-head { display: flex; align-items: center; justify-content: space-between; }

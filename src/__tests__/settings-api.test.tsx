@@ -244,6 +244,34 @@ describe('设置页密钥状态', () => {
   })
 })
 
+describe('设置页主题列表', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockedGet.mockResolvedValue({ baseUrl: '', model: '', theme: 'xuanzhi' })
+    mockedSave.mockResolvedValue(undefined)
+    stubUpdateSettings()
+    mockedHasKey.mockResolvedValue(false)
+  })
+
+  it('三个主题排成同一个列表，当前行标出选中态', async () => {
+    const { container } = render(
+      <Settings theme="xuanjin" onThemeChange={() => {}} onBack={() => {}} />,
+    )
+    await waitFor(() => expect(mockedGet).toHaveBeenCalled())
+    const rows = container.querySelectorAll('.theme-list .theme-row')
+    expect(rows).toHaveLength(3)
+    expect(rows[1].classList.contains('active')).toBe(true)
+    expect(rows[0].classList.contains('active')).toBe(false)
+  })
+
+  it('点击列表里的某一项，回调对应的主题 id', async () => {
+    const onThemeChange = vi.fn()
+    render(<Settings theme="xuanzhi" onThemeChange={onThemeChange} onBack={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /青瓷淡彩/ }))
+    expect(onThemeChange).toHaveBeenCalledWith('qingci')
+  })
+})
+
 describe('设置页错误处理', () => {
   beforeEach(() => {
     vi.clearAllMocks()

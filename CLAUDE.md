@@ -67,6 +67,7 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - 首页星图为 28 宿真实星位（Wikidata / Hipparcos J2000）+ 宿内连线（Stellarium 中国星官）；北斗按真实比例，随节气旋转，斗口不封
 - 节气与斗柄方位在 `src/core/solar-term.ts`（Meeus 低精度太阳视黄经 + 传统月建规则，非星历实测）；未填日期用今天，填了用出生日期
 - 星图坐标按未旋转投影，整片天的旋转只交给 CSS `transform`，不要在坐标里再烘焙一次旋转
+- 移动端顶栏要避开系统状态栏：页面统一用 `--safe-area-top` / `--safe-area-bottom` 两个 CSS 变量（`env(safe-area-inset-*)`；老版本 Android WebView 读不到，由 `src-tauri/gen/android/.../MainActivity.kt` 把真实内边距写进同名变量兜底），顶栏高度、页面底部内边距、追问面板都跟这两个变量走
 
 ## 设计文档
 

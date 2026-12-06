@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import { validateBirthDate } from '../../core/life-number'
+import { useMemo, useRef, useState } from 'react'
+import { calculateLifeNumber, validateBirthDate } from '../../core/life-number'
+import { BaguaRing } from '../components/BaguaRing'
 import type { Birth } from '../types'
 
 interface Props {
@@ -19,6 +20,15 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
   const max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
     today.getDate(),
   ).padStart(2, '0')}`
+
+  /** 日期有效时本地算出先天数与后天数，交给八卦环预览；无效或未填时不高亮 */
+  const preview = useMemo(() => {
+    if (!date) return null
+    const [y, m, d] = date.split('-').map(Number)
+    if (!validateBirthDate(y, m, d).ok) return null
+    const result = calculateLifeNumber(y, m, d)
+    return { innate: result.innate, acquired: result.acquired, year: y, month: m, day: d }
+  }, [date])
 
   function handleSubmit() {
     if (!date) {
@@ -89,8 +99,11 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
       </header>
 
       <main className="home">
-        <h1 className="home-title">起卦</h1>
-        <p className="home-sub">输入出生日期与性别，推演生命数字</p>
+        <BaguaRing
+          innate={preview?.innate ?? null}
+          acquired={preview?.acquired ?? null}
+          date={preview ? { year: preview.year, month: preview.month, day: preview.day } : null}
+        />
 
         <label className="field-label" htmlFor="birthdate">
           出生日期
@@ -109,7 +122,13 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
         />
 
         <span className="field-label">性别</span>
-        <div className="segmented" role="radiogroup" aria-label="性别">
+        <div
+          className="capsule"
+          role="radiogroup"
+          aria-label="性别"
+          data-value={gender ?? ''}
+        >
+          <span className="capsule-thumb" aria-hidden="true" />
           {GENDERS.map((g, index) => (
             <button
               key={g}
@@ -119,7 +138,7 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
               role="radio"
               aria-checked={gender === g}
               tabIndex={tabIndexFor(index)}
-              className={gender === g ? 'segmented-item active' : 'segmented-item'}
+              className="capsule-item"
               onClick={() => selectGender(index)}
               onKeyDown={(event) => handleGenderKeyDown(event, index)}
             >
@@ -131,7 +150,7 @@ export function Home({ onSubmit, onOpenSettings }: Props) {
         {error && <p className="field-error">{error}</p>}
 
         <button className="primary-button" onClick={handleSubmit}>
-          起卦
+          取象推演
         </button>
       </main>
     </div>

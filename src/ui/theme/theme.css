@@ -7,6 +7,7 @@
   --line: #DCD3C2;
   --accent: #B3312B;
   --accent-ink: #FFFFFF;
+  --accent-soft: rgba(179, 49, 43, 0.12);
   --wx-wood: #5B7F5A;
   --wx-fire: #B3312B;
   --wx-earth: #A8863F;
@@ -22,6 +23,7 @@
   --line: #2C2C31;
   --accent: #C9A85C;
   --accent-ink: #141414;
+  --accent-soft: rgba(201, 168, 92, 0.18);
   --wx-wood: #6E9E6C;
   --wx-fire: #D0483E;
   --wx-earth: #C9A85C;
@@ -37,6 +39,7 @@
   --line: #CFDAD6;
   --accent: #A8382F;
   --accent-ink: #FFFFFF;
+  --accent-soft: rgba(168, 56, 47, 0.12);
   --wx-wood: #4E7C5E;
   --wx-fire: #B8483C;
   --wx-earth: #A98B4E;

@@ -15,16 +15,16 @@ describe('App 视图流转', () => {
     fireEvent.click(buttonByText('设置'))
     expect(screen.getByRole('heading', { name: '主题' })).toBeTruthy()
     fireEvent.click(buttonByText('返回'))
-    // 返回首页而不是报告页：首页有「起卦」标题与出生日期输入
-    expect(screen.getByRole('heading', { name: '起卦' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: '推演过程' })).toBeNull()
+    // 返回首页而不是报告页：首页有出生日期输入，没有报告页的「推演过程」
+    expect(screen.getByLabelText('出生日期')).toBeTruthy()
+    expect(screen.queryByText('推演过程')).toBeNull()
   })
 
   it('报告页进设置页，返回时回到报告页', () => {
     render(<App />)
     fireEvent.change(screen.getByLabelText('出生日期'), { target: { value: '1990-05-15' } })
     fireEvent.click(screen.getByRole('radio', { name: '男' }))
-    fireEvent.click(buttonByText('起卦'))
+    fireEvent.click(buttonByText('取象推演'))
     expect(screen.getByText('推演过程').tagName.toLowerCase()).toBe('summary')
 
     fireEvent.click(buttonByText('设置'))
@@ -32,7 +32,7 @@ describe('App 视图流转', () => {
     fireEvent.click(buttonByText('返回'))
     // 返回报告页而不是首页
     expect(screen.getByText('推演过程').tagName.toLowerCase()).toBe('summary')
-    expect(screen.queryByRole('heading', { name: '起卦' })).toBeNull()
+    expect(screen.queryByLabelText('出生日期')).toBeNull()
   })
 })
 

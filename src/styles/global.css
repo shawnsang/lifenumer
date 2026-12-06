@@ -16,9 +16,7 @@ input { border: none; outline: none; background: none; font: inherit; color: inh
 .topbar-link { font-size: 13px; color: var(--ink-2); min-width: 44px; min-height: 44px; }
 .topbar-spacer { min-width: 44px; }
 
-.home { padding-top: 40px; }
-.home-title { font-size: 32px; letter-spacing: 0.2em; font-weight: 600; }
-.home-sub { font-size: 13px; color: var(--ink-2); margin: 8px 0 32px; }
+.home { padding-top: 8px; }
 
 .field-label { display: block; font-size: 12px; letter-spacing: 0.3em; color: var(--ink-2); margin: 20px 0 8px; }
 .field-input {
@@ -28,16 +26,115 @@ input { border: none; outline: none; background: none; font: inherit; color: inh
 .field-input:focus { border-color: var(--accent); }
 .field-error { font-size: 13px; color: var(--accent); margin-top: 12px; }
 
-.segmented { display: flex; gap: 8px; }
-.segmented-item {
-  flex: 1; min-height: 48px; font-size: 16px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
-}
-.segmented-item.active { border-color: var(--accent); color: var(--accent); }
-
 .primary-button {
   width: 100%; min-height: 48px; margin-top: 32px; font-size: 16px; letter-spacing: 0.3em;
   background: var(--accent); color: var(--accent-ink); border-radius: 10px;
+}
+
+/* 八卦环：八卦按后天方位固定排布，环内是 28 宿真实星图与北斗七星 */
+.bagua { display: flex; flex-direction: column; align-items: center; margin: 4px 0 4px; }
+.bagua-ring { position: relative; width: 360px; height: 360px; margin: 0 auto; }
+.bagua-sky {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  transform: rotate(var(--sky-rot, 0deg)); transform-origin: 50% 50%;
+  transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.bagua-mansion-line { fill: none; stroke: var(--ink-2); stroke-width: 0.5; opacity: 0.45; }
+.bagua-star {
+  fill: var(--ink-2); opacity: 0.55;
+  animation: bagua-twinkle 4s ease-in-out infinite; animation-delay: var(--d, 0s);
+}
+.bagua-ring-wheel { position: absolute; inset: 0; }
+.bagua-ring-slot {
+  position: absolute; left: 50%; top: 50%; width: 56px;
+  transform: translate(-50%, -50%) rotate(var(--a)) translateY(-152px) rotate(calc(-1 * var(--a)));
+}
+.bagua-ring-slot-body {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 4px 2px; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: bagua-in 0.7s both; animation-delay: calc(var(--i) * 70ms);
+}
+.bagua-ring-halo {
+  position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+  background: var(--c); opacity: 0; filter: blur(12px); transition: opacity 0.45s ease;
+}
+.bagua-ring-slot[data-active='true'] .bagua-ring-slot-body { transform: scale(1.16); }
+.bagua-ring-slot[data-active='true'] .bagua-ring-halo { opacity: 0.32; }
+.bagua-ring-name { display: flex; align-items: center; gap: 4px; font-size: 13px; letter-spacing: 0.05em; }
+.bagua-ring-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.bagua-ring-center {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  text-align: center; pointer-events: none;
+}
+.bagua-dipper { transition: opacity 0.45s ease; }
+.bagua-dipper.dim { opacity: 0.22; }
+.bagua-dipper-line { fill: none; stroke: var(--accent); stroke-width: 0.9; opacity: 0.75; }
+.bagua-dipper-star {
+  fill: var(--accent);
+  animation: bagua-twinkle 3.6s ease-in-out infinite; animation-delay: var(--d, 0s);
+}
+.bagua-ring-center-text {
+  position: absolute; display: flex; flex-direction: column; align-items: center;
+}
+.bagua-ring-center-num { font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: 0.06em; }
+.bagua-ring-center-name { font-size: 13px; letter-spacing: 0.2em; padding-left: 0.2em; color: var(--accent); margin-top: 2px; }
+.bagua-term { margin-top: 6px; font-size: 13px; letter-spacing: 0.12em; color: var(--ink-2); text-align: center; }
+.bagua-hints { margin-top: 8px; text-align: center; }
+.bagua-hint { font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+
+@keyframes bagua-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes bagua-twinkle {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.85; }
+}
+
+/* 性别分段：外框与日期输入框同一套几何（48px 高、10px 圆角、1px 细边），选中项朱砂描边 */
+.capsule {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.capsule-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px);
+  border-radius: 7px; border: 1px solid var(--accent); background: var(--accent-soft);
+  opacity: 0; pointer-events: none; transform: translateX(0);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+}
+.capsule[data-value='男'] .capsule-thumb,
+.capsule[data-value='女'] .capsule-thumb { opacity: 1; }
+.capsule[data-value='女'] .capsule-thumb { transform: translateX(100%); }
+.capsule-item {
+  position: relative; min-height: 46px; font-size: 16px; letter-spacing: 0.3em; padding-left: 0.3em;
+  border-radius: 7px; color: var(--ink-2); transition: color 0.2s ease;
+}
+/* 未选中时两字之间加一道细隔线，看得出是二选一；选中后由滑块分段，隔线隐去 */
+.capsule-item + .capsule-item::before {
+  content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px;
+  background: var(--line); transition: opacity 0.2s ease;
+}
+.capsule[data-value='男'] .capsule-item + .capsule-item::before,
+.capsule[data-value='女'] .capsule-item + .capsule-item::before { opacity: 0; }
+.capsule-item[aria-checked='true'] { color: var(--accent); }
+/* 焦点框只给未选中项：方向键会让焦点与选中同步移动，选中项的朱砂框已经标出位置；
+   选中项要显式关掉浏览器默认焦点环，否则会冒出蓝色框 */
+.capsule-item:focus-visible { outline: none; }
+.capsule-item:focus-visible:not([aria-checked='true']) {
+  outline: 2px solid var(--ink); outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bagua-sky,
+  .bagua-star,
+  .bagua-dipper-star,
+  .bagua-ring-slot-body { animation: none; }
+  .bagua-sky,
+  .bagua-ring-slot-body,
+  .bagua-ring-halo,
+  .bagua-dipper,
+  .capsule-thumb,
+  .capsule-item { transition: none; }
 }
 
 .settings { padding-top: 24px; }

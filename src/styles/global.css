@@ -198,26 +198,16 @@ input { border: none; outline: none; background: none; font: inherit; color: inh
 .profile-empty { font-size: 15px; color: var(--ink-2); }
 .profile-error { font-size: 13px; color: var(--accent); }
 
-.followup {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  max-height: 70vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  padding: 12px 16px calc(16px + var(--safe-area-bottom));
-  z-index: 20;
+/* 追问：直接嵌在报告页里的对话框，不再是底部滑出的面板 */
+.followup { margin-top: 28px; }
+.followup-log { max-height: 320px; overflow-y: auto; margin: 12px 0; }
+.followup-q {
+  font-size: 15px; line-height: 1.8; margin: 0 0 8px;
+  padding: 8px 12px; border-radius: 10px; background: var(--surface);
+  border: 1px solid var(--line);
 }
-.followup-head { display: flex; align-items: center; justify-content: space-between; }
-.followup-title { font-size: 13px; letter-spacing: 0.25em; color: var(--ink-2); }
-.followup-log { flex: 1; overflow-y: auto; margin: 8px 0; }
-.followup-q { font-size: 15px; line-height: 1.8; margin: 0 0 6px; }
-.followup-a { font-size: 15px; line-height: 1.8; margin: 0 0 6px; color: var(--ink-2); }
+.followup-a { font-size: 15px; line-height: 1.8; margin: 0 0 12px; color: var(--ink-2); }
 .followup-status { font-size: 12px; color: var(--ink-2); }
-.followup-input { display: flex; gap: 8px; align-items: center; }
+.followup-input { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .followup-input .field-input { flex: 1; min-width: 0; }
 .followup-send { width: auto; min-width: 64px; min-height: 48px; margin: 0; padding: 0 18px; }
-.followup-head .topbar-link { min-height: 44px; }

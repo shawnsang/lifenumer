@@ -165,9 +165,10 @@ describe('报告页画像流程', () => {
       hexagram: getHexagramByCombined('63'),
     })
 
-    fireEvent.click(screen.getByRole('button', { name: '继续追问' }))
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '如何安排兴趣？' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    // 追问输入框直接就在页面上，不用先点按钮唤出面板
+    expect(screen.queryByRole('button', { name: '继续追问' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '如何安排兴趣？' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => expect(streamChat).toHaveBeenCalledTimes(1))
     const profileMessage = streamChat.mock.calls[0][0].messages.find((message) =>
       message.content.includes('## 性格倾向'),

@@ -47,6 +47,7 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - `theme/` — 三套主题（宣纸墨色、玄黑夜金、青瓷淡彩）
 - `components/` — SVG 卦象组件
 - `pages/` — 首页、报告页、设置页
+- `panels/` — 报告页内嵌的追问对话框（`FollowUpChat`）
 
 ### 持久化
 - API key → 系统钥匙串（桌面 `keyring` v1；Android `keyring-core` + `android-native-keyring-store`）
@@ -69,7 +70,8 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - 首页星图为 28 宿真实星位（Wikidata / Hipparcos J2000）+ 宿内连线（Stellarium 中国星官）；北斗按真实比例，随节气旋转，斗口不封
 - 节气与斗柄方位在 `src/core/solar-term.ts`（Meeus 低精度太阳视黄经 + 传统月建规则，非星历实测）；未填日期用今天，填了用出生日期
 - 星图坐标按未旋转投影，整片天的旋转只交给 CSS `transform`，不要在坐标里再烘焙一次旋转
-- 移动端顶栏要避开系统状态栏：页面统一用 `--safe-area-top` / `--safe-area-bottom` 两个 CSS 变量（`env(safe-area-inset-*)`；老版本 Android WebView 读不到，由 `src-tauri/gen/android/.../MainActivity.kt` 把真实内边距写进同名变量兜底），顶栏高度、页面底部内边距、追问面板都跟这两个变量走
+- 移动端顶栏要避开系统状态栏：页面统一用 `--safe-area-top` / `--safe-area-bottom` 两个 CSS 变量（`env(safe-area-inset-*)`；老版本 Android WebView 读不到，由 `src-tauri/gen/android/.../MainActivity.kt` 把真实内边距写进同名变量兜底），顶栏高度与页面底部内边距跟这两个变量走
+- 追问直接嵌在报告页里（`FollowUpChat`），输入问题按回车即答，不再用底部弹出的面板，也就没有唤出/收起入口
 
 ## 设计文档
 

@@ -256,13 +256,14 @@ describe('Report 渲染', () => {
     expect(container.querySelectorAll('main.page')).toHaveLength(0)
   })
 
-  it('显示追问入口并能打开追问面板', async () => {
-    await renderReport(1990, 5, 15)
-    expect(screen.getByRole('button', { name: '继续追问' })).toBeInTheDocument()
+  it('追问对话框直接嵌在页面上，不需要先点按钮打开', async () => {
+    const { container } = await renderReport(1990, 5, 15)
+    expect(screen.getByLabelText('追问问题')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '发送' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '继续追问' })).toBeNull()
     expect(screen.queryByRole('dialog', { name: '追问' })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: '继续追问' }))
-    expect(screen.getByRole('dialog', { name: '追问' })).toBeInTheDocument()
+    // 对话区在报告正文里，不是浮在页面上的面板
+    expect(container.querySelector('.report .followup')).not.toBeNull()
   })
 
   it('没有 API key 时显示本地画像且报告可继续追问', async () => {
@@ -271,7 +272,7 @@ describe('Report 渲染', () => {
     expect(screen.queryByRole('button', { name: '去设置' })).toBeNull()
     expect(container.querySelector('.profile')?.textContent).not.toContain('还没有配置')
     expect(screen.queryByText('正在检查模型配置……')).toBeNull()
-    expect(screen.getByRole('button', { name: '继续追问' })).toBeInTheDocument()
+    expect(screen.getByLabelText('追问问题')).toBeInTheDocument()
     expect(mockedStreamChat).not.toHaveBeenCalled()
   })
 })

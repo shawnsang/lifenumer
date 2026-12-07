@@ -11,7 +11,7 @@ import { useChatStream } from '../hooks/useChatStream'
 import { Trigram } from '../components/Hexagram'
 import { YaoBuildAnimation } from '../components/YaoBuildAnimation'
 import { ProfileView } from '../components/ProfileView'
-import { FollowUpPanel } from '../panels/FollowUpPanel'
+import { FollowUpChat } from '../panels/FollowUpChat'
 import type { Birth } from '../types'
 
 interface Props {
@@ -75,7 +75,6 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
   const [configChecked, setConfigChecked] = useState(false)
   const [modelAvailable, setModelAvailable] = useState(false)
   const [animationDone, setAnimationDone] = useState(false)
-  const [followUpOpen, setFollowUpOpen] = useState(false)
   const localProfile = useMemo(
     () => buildLocalProfile({ innateXiang, acquiredXiang, hexagram }),
     [innateXiang, acquiredXiang, hexagram],
@@ -219,17 +218,9 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
             )}
           </>
         )}
-        <button className="secondary-button" onClick={() => setFollowUpOpen(true)}>
-          继续追问
-        </button>
+        {/* 追问直接做成页面里的对话框：输入问题就答，不用先点按钮唤出面板 */}
+        <FollowUpChat contextText={contextText} profileText={visibleProfile} />
       </main>
-
-      <FollowUpPanel
-        open={followUpOpen}
-        onClose={() => setFollowUpOpen(false)}
-        contextText={contextText}
-        profileText={visibleProfile}
-      />
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { FollowUpPanel } from '../ui/panels/FollowUpPanel'
+import { FollowUpChat } from '../ui/panels/FollowUpChat'
 import { streamChat } from '../llm/client'
 
 vi.mock('../llm/client', () => ({
@@ -12,25 +12,33 @@ vi.mock('../llm/client', () => ({
 
 const mocked = vi.mocked(streamChat)
 
-describe('追问面板', () => {
-  it('关闭时不渲染任何内容', () => {
-    const { container } = render(
-      <FollowUpPanel
-        open={false}
-        onClose={() => {}}
-        contextText="【基本事实】……"
-        profileText="## 核心性格\n……"
-      />,
-    )
-    expect(container.firstChild).toBeNull()
+describe('追问对话', () => {
+  it('不用点任何按钮，输入框与发送按钮直接就在页面上', () => {
+    render(<FollowUpChat contextText="【基本事实】……" profileText="画像" />)
+    expect(screen.getByLabelText('追问问题')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '发送' })).toBeInTheDocument()
+    // 没有唤出面板的入口
+    expect(screen.queryByRole('button', { name: '继续追问' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '收起' })).not.toBeInTheDocument()
+    // 还没问过时对话区是空的，不占位置
+    expect(screen.queryByText('正在回答……')).not.toBeInTheDocument()
   })
 
-  it('打开时显示输入框与提问按钮', () => {
-    render(
-      <FollowUpPanel open onClose={() => {}} contextText="【基本事实】……" profileText="画像" />,
-    )
-    expect(screen.getByLabelText('追问输入')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '提问' })).toBeInTheDocument()
+  it('按回车直接发送，问题与回答都留在页面上', async () => {
+    mocked.mockImplementation(async (_request, callbacks) => {
+      callbacks.onChunk('答：可以')
+      callbacks.onDone()
+    })
+    render(<FollowUpChat contextText="【基本事实】……" profileText="画像" />)
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '我适合做什么？' } })
+    fireEvent.keyDown(screen.getByLabelText('追问问题'), { key: 'Enter' })
+    await waitFor(() => {
+      expect(mocked).toHaveBeenCalled()
+    })
+    expect(await screen.findByText('答：可以')).toBeInTheDocument()
+    expect(screen.getByText('我适合做什么？')).toBeInTheDocument()
+    // 发送后输入框清空
+    expect(screen.getByLabelText('追问问题')).toHaveValue('')
   })
 
   it('提问后把问题、上下文与画像一起发给模型', async () => {
@@ -39,10 +47,10 @@ describe('追问面板', () => {
       callbacks.onDone()
     })
     render(
-      <FollowUpPanel open onClose={() => {}} contextText="【基本事实】……" profileText="画像正文" />,
+      <FollowUpChat contextText="【基本事实】……" profileText="画像正文" />,
     )
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '我适合做什么？' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '我适合做什么？' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => {
       expect(mocked).toHaveBeenCalled()
     })
@@ -59,29 +67,24 @@ describe('追问面板', () => {
     })
     render(
       <StrictMode>
-        <FollowUpPanel
-          open
-          onClose={() => {}}
-          contextText="【基本事实】……"
-          profileText="画像正文"
-        />
+        <FollowUpChat contextText="【基本事实】……" profileText="画像正文" />
       </StrictMode>,
     )
 
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '问题一' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '问题一' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => {
       expect(screen.getAllByText('相同回答')).toHaveLength(1)
     })
 
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '问题二' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '问题二' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => {
       expect(mocked).toHaveBeenCalledTimes(2)
     })
 
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '问题三' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '问题三' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => {
       expect(mocked).toHaveBeenCalledTimes(3)
     })
@@ -107,31 +110,31 @@ describe('追问面板', () => {
       }
     })
     render(
-      <FollowUpPanel open onClose={() => {}} contextText="【基本事实】……" profileText="画像正文" />,
+      <FollowUpChat contextText="【基本事实】……" profileText="画像正文" />,
     )
 
     for (let round = 1; round <= 7; round += 1) {
-      fireEvent.change(screen.getByLabelText('追问输入'), {
+      fireEvent.change(screen.getByLabelText('追问问题'), {
         target: { value: `成功问题${round}` },
       })
-      fireEvent.click(screen.getByRole('button', { name: '提问' }))
+      fireEvent.click(screen.getByRole('button', { name: '发送' }))
       await waitFor(() => {
         expect(screen.getByText(`成功答复${round}`)).toBeInTheDocument()
       })
     }
 
     for (let failure = 1; failure <= 2; failure += 1) {
-      fireEvent.change(screen.getByLabelText('追问输入'), {
+      fireEvent.change(screen.getByLabelText('追问问题'), {
         target: { value: `失败问题${failure}` },
       })
-      fireEvent.click(screen.getByRole('button', { name: '提问' }))
+      fireEvent.click(screen.getByRole('button', { name: '发送' }))
       await waitFor(() => {
         expect(screen.getByText(`回答失败：失败${failure}`)).toBeInTheDocument()
       })
     }
 
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '当次问题' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '当次问题' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => {
       expect(mocked).toHaveBeenCalledTimes(10)
     })
@@ -152,16 +155,16 @@ describe('追问面板', () => {
     expect(historyAndCurrent).toHaveLength(15)
   })
 
-  it('模型回答后显示在面板里', async () => {
+  it('模型回答后显示在页面上', async () => {
     mocked.mockImplementation(async (_request, callbacks) => {
       callbacks.onChunk('答：可以')
       callbacks.onDone()
     })
     render(
-      <FollowUpPanel open onClose={() => {}} contextText="【基本事实】……" profileText="画像" />,
+      <FollowUpChat contextText="【基本事实】……" profileText="画像" />,
     )
-    fireEvent.change(screen.getByLabelText('追问输入'), { target: { value: '问题一' } })
-    fireEvent.click(screen.getByRole('button', { name: '提问' }))
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '问题一' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await waitFor(() => {
       expect(screen.getByText('答：可以')).toBeInTheDocument()
     })

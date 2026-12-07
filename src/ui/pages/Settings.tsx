@@ -224,20 +224,20 @@ export function Settings({ theme, onThemeChange, onBack }: Props) {
 
       <main className="settings">
         <h2 className="section-title">主题</h2>
-        <div className="theme-list">
+        <select
+          id="theme"
+          className="field-input"
+          aria-label="主题"
+          value={theme}
+          onChange={(e) => onThemeChange(e.target.value as ThemeId)}
+        >
           {THEMES.map((t) => (
-            <button
-              key={t.id}
-              className={theme === t.id ? 'theme-row active' : 'theme-row'}
-              onClick={() => onThemeChange(t.id)}
-              aria-pressed={theme === t.id}
-            >
-              <span className="theme-name">{t.name}</span>
-              <span className="theme-desc">{t.description}</span>
-              <span className="theme-mark" aria-hidden="true" />
-            </button>
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
           ))}
-        </div>
+        </select>
+        <p className="field-note">{THEMES.find((t) => t.id === theme)?.description}</p>
 
         <h2 className="section-title">模型服务</h2>
         <label className="field-label" htmlFor="provider">

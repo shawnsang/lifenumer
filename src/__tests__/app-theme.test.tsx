@@ -125,7 +125,7 @@ describe('App 主题持久化', () => {
       await Promise.resolve()
     })
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
-    fireEvent.click(screen.getByRole('button', { name: /玄黑夜金/ }))
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: 'xuanjin' } })
     await waitFor(() => {
       expect(mockedSave).toHaveBeenCalledWith({
         baseUrl: 'https://api.deepseek.com/v1',
@@ -144,7 +144,7 @@ describe('App 主题持久化', () => {
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: '设置' }))
-    fireEvent.click(screen.getByRole('button', { name: /玄黑夜金/ }))
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: 'xuanjin' } })
     expect(currentTheme()).toBe('xuanjin')
 
     await act(async () => {

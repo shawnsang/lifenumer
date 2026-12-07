@@ -305,7 +305,7 @@ describe('设置页密钥状态', () => {
   })
 })
 
-describe('设置页主题列表', () => {
+describe('设置页主题下拉', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockedGet.mockResolvedValue({ baseUrl: '', model: '', theme: 'xuanzhi' })
@@ -314,25 +314,31 @@ describe('设置页主题列表', () => {
     mockedHasKey.mockResolvedValue(false)
   })
 
-  it('三个主题排成同一个列表，当前行标出选中态', async () => {
-    const { container } = render(
-      <Settings theme="xuanjin" onThemeChange={() => {}} onBack={() => {}} />,
-    )
+  it('三个主题收进一个下拉框，当前主题处于选中值', async () => {
+    render(<Settings theme="xuanjin" onThemeChange={() => {}} onBack={() => {}} />)
     await waitFor(() => expect(mockedGet).toHaveBeenCalled())
-    const rows = container.querySelectorAll('.theme-list .theme-row')
-    expect(rows).toHaveLength(3)
-    expect(rows[1].classList.contains('active')).toBe(true)
-    expect(rows[0].classList.contains('active')).toBe(false)
+    const select = screen.getByLabelText('主题') as HTMLSelectElement
+    const options = Array.from(select.options)
+    expect(options.map((o) => o.textContent)).toEqual(['宣纸墨色', '玄黑夜金', '青瓷淡彩'])
+    expect(select.value).toBe('xuanjin')
+    // 主题不再占三行，只剩一个下拉
+    expect(screen.queryByRole('button', { name: /青瓷淡彩/ })).not.toBeInTheDocument()
   })
 
-  it('点击列表里的某一项，回调对应的主题 id', async () => {
+  it('下拉下方显示当前主题的说明', async () => {
+    render(<Settings theme="xuanjin" onThemeChange={() => {}} onBack={() => {}} />)
+    await waitFor(() => expect(mockedGet).toHaveBeenCalled())
+    expect(screen.getByText('近黑底、暗金线、朱红点缀')).toBeInTheDocument()
+  })
+
+  it('在下拉里换主题，回调对应的主题 id', async () => {
     const onThemeChange = vi.fn()
     render(<Settings theme="xuanzhi" onThemeChange={onThemeChange} onBack={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: /青瓷淡彩/ }))
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: 'qingci' } })
     expect(onThemeChange).toHaveBeenCalledWith('qingci')
   })
 
-  it('切主题不会把接口地址与模型名抹掉', async () => {
+  it('换主题不会把接口地址与模型名抹掉', async () => {
     mockedGet.mockResolvedValue({
       baseUrl: 'https://a.example/v1',
       model: 'm1',
@@ -340,7 +346,7 @@ describe('设置页主题列表', () => {
     })
     renderSettings()
     await waitFor(() => expect(mockedGet).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: /青瓷淡彩/ }))
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: 'qingci' } })
     // 设置页自己不再写主题，主题由 App 走读改写；这里只确认没有整份覆盖
     expect(mockedUpdate).not.toHaveBeenCalledWith(
       expect.objectContaining({ baseUrl: '', model: '' }),

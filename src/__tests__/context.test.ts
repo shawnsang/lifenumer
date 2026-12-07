@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calculateLifeNumber } from '../core/life-number'
 import { getXiang } from '../core/xiang'
-import { relationOf } from '../core/wuxing'
 import { getHexagramByCombined } from '../core/hexagrams'
 import { buildContextSections, buildProfileContext } from '../core/context'
 
@@ -15,23 +14,20 @@ function sample() {
     gender: '女' as const,
     innateXiang: innate,
     acquiredXiang: acquired,
-    relation: relationOf(innate.element.value, acquired.element.value),
     hexagram: getHexagramByCombined(result.combined),
   }
 }
 
 describe('buildContextSections', () => {
-  it('包含设计文档第 6.1 节要求的七个小节', () => {
+  it('包含基本事实、推演、两卦取象、组合卦与原文六个小节', () => {
     const titles = buildContextSections(sample()).map((s) => s.title)
-    expect(titles).toEqual([
-      '基本事实',
-      '推演',
-      '先天卦',
-      '后天卦',
-      '体用关系',
-      '组合卦',
-      '取象原文',
-    ])
+    expect(titles).toEqual(['基本事实', '推演', '先天卦', '后天卦', '组合卦', '取象原文'])
+  })
+
+  it('不含体用关系：生命数字没有变卦，体用无从谈起', () => {
+    const titles = buildContextSections(sample()).map((s) => s.title)
+    expect(titles).not.toContain('体用关系')
+    expect(buildProfileContext(sample())).not.toContain('体用')
   })
 
   it('基本事实含出生日期、性别与周岁年龄', () => {
@@ -67,20 +63,15 @@ describe('buildContextSections', () => {
     expect(body).not.toContain('色：')
   })
 
-  it('体用关系小节写明关系类型与含义', () => {
-    const body = buildContextSections(sample())[4].body
-    expect(body).toContain('水克火（体克用）')
-  })
-
   it('组合卦小节含卦名、卦辞与大象传', () => {
-    const body = buildContextSections(sample())[5].body
+    const body = buildContextSections(sample())[4].body
     expect(body).toContain('水火既济')
     expect(body.length).toBeGreaterThan(30)
   })
 
   it('取象原文小节收录两卦的说卦传条目', () => {
     const base = sample()
-    const body = buildContextSections(base)[6].body
+    const body = buildContextSections(base)[5].body
     expect(body).toContain('说卦传')
     expect(body).toContain(base.innateXiang.quotes[0])
     expect(body).toContain(base.acquiredXiang.quotes[0])
@@ -88,10 +79,10 @@ describe('buildContextSections', () => {
 })
 
 describe('buildProfileContext', () => {
-  it('把七个小节拼成一段文本，标题带方括号', () => {
+  it('把六个小节拼成一段文本，标题带方括号', () => {
     const text = buildProfileContext(sample())
     expect(text).toContain('【基本事实】')
     expect(text).toContain('【取象原文】')
-    expect(text.split('\n\n')).toHaveLength(7)
+    expect(text.split('\n\n')).toHaveLength(6)
   })
 })

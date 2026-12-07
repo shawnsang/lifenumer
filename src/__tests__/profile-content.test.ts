@@ -46,8 +46,20 @@ describe('画像结构文件', () => {
 })
 
 describe('提示词规则文件', () => {
-  it('按依据边界、语气、禁区分组', () => {
-    expect(PROFILE_RULE_GROUPS.map((g) => g.title)).toEqual(['依据边界', '语气', '禁区'])
+  it('按依据边界、年龄与性别、语气、禁区分组', () => {
+    expect(PROFILE_RULE_GROUPS.map((g) => g.title)).toEqual(['依据边界', '年龄与性别', '语气', '禁区'])
+  })
+
+  it('年龄与性别规则要求同龄差别解读、允许省略不适用小节', () => {
+    const items = PROFILE_RULE_GROUPS.find((g) => g.title === '年龄与性别')?.items ?? []
+    expect(items.some((item) => item.includes('1 岁') && item.includes('50 岁'))).toBe(true)
+    expect(items.some((item) => item.includes('省略'))).toBe(true)
+  })
+
+  it('依据边界不再禁止按年龄调整，只禁止把年龄说成卦象含义', () => {
+    const items = PROFILE_RULE_GROUPS.find((g) => g.title === '依据边界')?.items ?? []
+    expect(items.some((item) => item.includes('不做年龄阶段划分'))).toBe(false)
+    expect(items.some((item) => item.includes('年龄与性别是资料里的事实'))).toBe(true)
   })
 
   it('每组条目都是非空字符串', () => {

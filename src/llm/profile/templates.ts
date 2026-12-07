@@ -15,8 +15,9 @@ export const PROMPT_SECTION_LINE_TEMPLATE = '{index}. {title}：{guide}'
 /** 输出结构块的标题 */
 export const PROMPT_OUTPUT_HEADING = '【输出结构】'
 
-/** 输出结构块里的顺序提示语 */
-export const PROMPT_SECTION_ORDER_HINT = '依次写出下列小节，标题一字不改：'
+/** 输出结构块里的顺序提示语：不适用的小节整节省略 */
+export const PROMPT_SECTION_ORDER_HINT =
+  '按下列顺序写出适用的小节，标题一字不改；不适用的小节整节省略，不要写空标题：'
 
 /**
  * 输出结构块的整体骨架：

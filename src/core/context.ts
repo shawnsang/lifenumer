@@ -2,7 +2,6 @@ import { CONTEXT_SECTION } from './context-structure'
 import type { LifeNumberResult } from './life-number'
 import type { GuaXiang } from './xiang'
 import { XIANG_FIELD_LABELS } from './xiang/labels'
-import type { WuxingRelation } from './wuxing'
 import type { Hexagram } from './hexagrams'
 
 export interface ContextInput {
@@ -11,7 +10,6 @@ export interface ContextInput {
   gender: '男' | '女'
   innateXiang: GuaXiang
   acquiredXiang: GuaXiang
-  relation: WuxingRelation
   hexagram: Hexagram
 }
 
@@ -54,7 +52,7 @@ function xiangBody(x: GuaXiang): string {
 }
 
 export function buildContextSections(input: ContextInput): ContextSection[] {
-  const { result, age, gender, innateXiang, acquiredXiang, relation, hexagram } = input
+  const { result, age, gender, innateXiang, acquiredXiang, hexagram } = input
   const year = Number(result.dateString.slice(0, 4))
   const month = Number(result.dateString.slice(4, 6))
   const day = Number(result.dateString.slice(6, 8))
@@ -90,7 +88,6 @@ export function buildContextSections(input: ContextInput): ContextSection[] {
     { title: CONTEXT_SECTION.derivation, body: derivation.join('\n') },
     { title: CONTEXT_SECTION.innate, body: xiangBody(innateXiang) },
     { title: CONTEXT_SECTION.acquired, body: xiangBody(acquiredXiang) },
-    { title: CONTEXT_SECTION.relation, body: `${relation.wuxingText}（${relation.relation}）：${relation.meaning}` },
     { title: CONTEXT_SECTION.combined, body: combined.join('\n') },
     { title: CONTEXT_SECTION.quotes, body: quotes.join('\n') },
   ]

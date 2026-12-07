@@ -25,8 +25,8 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - `life-number.ts` — 生命数字计算、日期校验、周岁年龄
 - `bagua.ts` — 八卦结构：数序、卦名、三爻
 - `xiang/` — 《说卦传》取象数据，**按维度拆成多个文件**（`virtue.ts` 卦德、`element.ts` 五行、`direction.ts` 方位、`family.ts` 家庭、`body.ts` 身体、`animal.ts` 动物、`plant.ts` 植物、`season.ts` 时令、`color.ts` 色、`quotes.ts` 原文、`labels.ts` 维度标签、`sources.ts` 出处常量、`types.ts` 类型、`index.ts` 组装入口），每条带出处标注
-- `context.ts` / `context-structure.ts` — 送给大模型的上下文文本与七个小节标题
-- `wuxing.ts` — 五行生克与体用关系
+- `context.ts` / `context-structure.ts` — 送给大模型的上下文文本与六个小节标题（不含体用关系）
+- `wuxing.ts` — 五行生克与体用关系（体用取自动爻变卦，生命数字没有变卦，报告页与提示词都不使用）
 - `hexagrams.ts` — 六十四卦：卦名、卦辞、大象传、现代意象
 
 ### 模型侧（src/llm/）
@@ -59,7 +59,9 @@ npm run tauri android build  # 打包 Android APK（需 Android Studio 与 SDK�
 - 卦象一律用 SVG 线条绘制，不用 ☰ 这类字符
 - 取象数据主要作大模型的知识底座；仅首页八卦环作物象与颜色提示，报告页不展示
 - **内容文件化**：取象知识、画像结构、写作规则都分类存放在独立代码文件里，方便持续优化与扩充；提示词只由这些文件拼装，不把内容写死在提示词里
-- 不做年龄阶段模型（易经无据）
+- 年龄与性别只作生活语境：据此调整解读尺度与措辞，同一生命数字不同年龄要给出不同说明；不把年龄说成卦象本身的含义，不做命理大运推断
+- 不适用的小节（如婴幼儿的「事业」）由模型整节省略，解析与界面不依赖固定小节数量
+- 组合卦不重复出图：先天、后天两卦各自给出后，不再画一遍六爻
 - 不缓存测算结果与对话记录
 - 流式事件：`llm://chunk` / `llm://done` / `llm://error`，requestId 由前端生成并随命令传入
 - Rust 命令参数与前端字段一律 camelCase

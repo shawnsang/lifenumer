@@ -20,7 +20,7 @@ export const PROFILE_SECTIONS: ProfileSectionDef[] = [
   { key: 'relationship', title: '感情与家庭', guide: '写相处方式与家庭角色，不做性别刻板推断。' },
   { key: 'body', title: '身体', guide: '写体质倾向与生活提醒，不做医疗判断。' },
   { key: 'direction', title: '方位与时令', guide: '写方位与时令带来的处境提示。' },
-  { key: 'advice', title: '当下建议', guide: '写两到三条现在就能做的具体建议。' },
+  { key: 'advice', title: '当下建议', guide: '结合当事人的年龄与性别，写两到三条现在就能做的具体建议。' },
 ]
 
 /** 小节标题顺序，模型输出必须按这个顺序 */

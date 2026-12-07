@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getHexagramByCombined } from '../core/hexagrams'
 import { getXiang } from '../core/xiang'
-import { relationOf } from '../core/wuxing'
 import {
   LOCAL_PROFILE_CONTENT,
   LOCAL_PROFILE_FALLBACK,
@@ -19,7 +18,6 @@ function makeInput(innate: number, acquired: number) {
     innateXiang,
     acquiredXiang,
     hexagram: getHexagramByCombined(`${innate}${acquired}`),
-    relation: relationOf(innateXiang.element.value, acquiredXiang.element.value),
   }
 }
 
@@ -52,12 +50,12 @@ describe('buildLocalProfile', () => {
     expect(output).not.toContain(LOCAL_PROFILE_CONTENT['健'].interests)
   })
 
-  it('综合提示包含组合卦名、现代意象与体用关系含义', () => {
+  it('综合提示包含组合卦名与现代意象，不提体用关系', () => {
     const input = makeInput(6, 3)
     const output = buildLocalProfile(input)
     expect(output).toContain(input.hexagram.name)
     expect(output).toContain(input.hexagram.modern)
-    expect(output).toContain(input.relation.meaning)
+    expect(output).not.toContain('体用')
     expect(output).toContain('以上内容仅供自我观察参考，不构成诊断或确定判断。')
   })
 

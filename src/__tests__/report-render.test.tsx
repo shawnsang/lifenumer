@@ -145,17 +145,25 @@ describe('Report 渲染', () => {
     const { container } = await renderReport(1990, 9, 9)
     expect(container.querySelector('.report-number')?.textContent).toBe('51')
     expect(container.querySelector('.report-hexname')?.textContent).toBe('风天小畜')
-    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上巽下乾')
     expect(texts(container, '.steps li')[4]).toBe('组合数：51 → 上巽下乾 = 风天小畜')
   })
 
-  it('先后天卦名与五行、关系文案', async () => {
+  it('先后天卦名与五行', async () => {
     const { container } = await renderReport(1990, 5, 15)
     expect(texts(container, '.gua-name')).toEqual(['坎', '离'])
     expect(texts(container, '.gua-meta')).toEqual(['先天 · 水', '后天 · 火'])
-    expect(container.querySelector('.gua-relation-text')?.textContent).toBe('水克火')
-    expect(container.querySelector('.gua-relation-sub')?.textContent).toBe('体克用')
-    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上坎下离')
+  })
+
+  it('不显示体用关系，也不重复给出组合六爻', async () => {
+    const { container } = await renderReport(1990, 5, 15)
+    expect(container.querySelector('.gua-relation')).toBeNull()
+    expect(container.querySelector('.gua-relation-text')).toBeNull()
+    expect(container.querySelector('.hexagram-block')).toBeNull()
+    expect(container.querySelector('.hexagram-caption')).toBeNull()
+    expect(container.textContent).not.toContain('体克用')
+    expect(container.textContent).not.toContain('水克火')
+    // 先天、后天两卦照常显示
+    expect(container.querySelectorAll('.gua-card')).toHaveLength(2)
   })
 
   it('推演过程默认折叠，可通过原生摘要展开完整五步', async () => {
@@ -195,7 +203,6 @@ describe('Report 渲染', () => {
     const { container } = await renderReport(1999, 9, 29)
     expect(container.querySelector('.report-number')?.textContent).toBe('83')
     expect(container.querySelector('.report-hexname')?.textContent).toBe('地火明夷')
-    expect(container.querySelector('.hexagram-caption')?.textContent).toBe('上坤下离')
     expect(texts(container, '.steps li')).toEqual([
       '1 + 9 + 9 + 9 + 0 + 9 + 2 + 9 = 48',
       '先天数：48 ÷ 8 余 0 作 8 → 8（坤）',

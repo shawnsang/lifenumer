@@ -3,13 +3,12 @@ import { calculateAge, calculateLifeNumber } from '../../core/life-number'
 import { getGua, hexagramYao } from '../../core/bagua'
 import { getXiang } from '../../core/xiang'
 import { getHexagramByCombined } from '../../core/hexagrams'
-import { relationOf } from '../../core/wuxing'
 import { buildProfileContext } from '../../core/context'
 import { buildProfileMessages } from '../../llm/prompts'
 import { hasApiKey, getSettings } from '../../llm/client'
 import { buildLocalProfile } from '../../core/local-profile'
 import { useChatStream } from '../hooks/useChatStream'
-import { Hexagram, Trigram } from '../components/Hexagram'
+import { Trigram } from '../components/Hexagram'
 import { YaoBuildAnimation } from '../components/YaoBuildAnimation'
 import { ProfileView } from '../components/ProfileView'
 import { FollowUpPanel } from '../panels/FollowUpPanel'
@@ -53,12 +52,11 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
     const age = calculateAge(year, month, day)
     const innateXiang = getXiang(result.innate)
     const acquiredXiang = getXiang(result.acquired)
-    const relation = relationOf(innateXiang.element.value, acquiredXiang.element.value)
     const hexagram = getHexagramByCombined(result.combined)
-    return { result, age, innateXiang, acquiredXiang, relation, hexagram }
+    return { result, age, innateXiang, acquiredXiang, hexagram }
   }, [year, month, day])
 
-  const { result, age, innateXiang, acquiredXiang, relation, hexagram } = derived
+  const { result, age, innateXiang, acquiredXiang, hexagram } = derived
 
   const contextText = useMemo(
     () =>
@@ -68,10 +66,9 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
         gender,
         innateXiang,
         acquiredXiang,
-        relation,
         hexagram,
       }),
-    [result, age, gender, innateXiang, acquiredXiang, relation, hexagram],
+    [result, age, gender, innateXiang, acquiredXiang, hexagram],
   )
 
   const { text, status, error, start: startStream } = useChatStream()
@@ -80,8 +77,8 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
   const [animationDone, setAnimationDone] = useState(false)
   const [followUpOpen, setFollowUpOpen] = useState(false)
   const localProfile = useMemo(
-    () => buildLocalProfile({ innateXiang, acquiredXiang, hexagram, relation }),
-    [innateXiang, acquiredXiang, hexagram, relation],
+    () => buildLocalProfile({ innateXiang, acquiredXiang, hexagram }),
+    [innateXiang, acquiredXiang, hexagram],
   )
 
   /**
@@ -157,6 +154,8 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
         <div className="report-number">{result.combined}</div>
         <div className="report-hexname">{hexagram.name}</div>
 
+        {/* 先天、后天两卦各自给出，组合卦不再重复画一遍六爻；
+            体用关系取自动爻变卦，这里没有变卦，所以也不显示 */}
         <div className="gua-pair">
           <div className="gua-card">
             <Trigram number={innateGua.number} label={`${innateGua.name}卦`} />
@@ -164,25 +163,10 @@ export function Report({ birth, onBack, onOpenSettings }: Props) {
             <div className="gua-meta">先天 · {innateElement}</div>
           </div>
 
-          <div className="gua-relation">
-            <div className="gua-relation-text">{relation.wuxingText}</div>
-            <div className="gua-relation-sub">{relation.relation}</div>
-          </div>
-
           <div className="gua-card">
             <Trigram number={acquiredGua.number} label={`${acquiredGua.name}卦`} />
             <div className="gua-name">{acquiredGua.name}</div>
             <div className="gua-meta">后天 · {acquiredElement}</div>
-          </div>
-        </div>
-
-        <div className="hexagram-block">
-          <Hexagram
-            yao={hexagramYao(result.innate, result.acquired)}
-            label={`${hexagram.name}卦`}
-          />
-          <div className="hexagram-caption">
-            上{innateGua.name}下{acquiredGua.name}
           </div>
         </div>
 

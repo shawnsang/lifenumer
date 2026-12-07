@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Report } from '../ui/pages/Report'
 import { getHexagramByCombined } from '../core/hexagrams'
 import { getXiang } from '../core/xiang'
-import { relationOf } from '../core/wuxing'
 import { buildLocalProfile } from '../core/local-profile'
 import type { AppSettings, ChatRequestPayload } from '../llm/types'
 import type { StreamCallbacks } from '../llm/client'
@@ -164,7 +163,6 @@ describe('报告页画像流程', () => {
       innateXiang,
       acquiredXiang,
       hexagram: getHexagramByCombined('63'),
-      relation: relationOf(innateXiang.element.value, acquiredXiang.element.value),
     })
 
     fireEvent.click(screen.getByRole('button', { name: '继续追问' }))

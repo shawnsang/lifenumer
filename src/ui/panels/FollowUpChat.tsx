@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { buildFollowUpMessages, trimHistory } from '../../llm/prompts'
 import type { ChatMessage } from '../../llm/types'
+import { MarkdownBody } from '../components/MarkdownBody'
 import { useChatStream } from '../hooks/useChatStream'
-
 interface Props {
   /** 送模型的取象与卦象上下文 */
   contextText: string
@@ -15,6 +15,9 @@ interface Props {
  *
  * 直接嵌在页面里：输入问题按回车或点发送，回答就追加在页面上，
  * 不需要先点按钮把面板唤出来。
+ *
+ * 回答区不做内层滚动、不加卡片外框：内容按页面自然流式展开，
+ * Markdown 由统一的渲染组件排版。
  */
 export function FollowUpChat({ contextText, profileText }: Props) {
   const [question, setQuestion] = useState('')
@@ -23,7 +26,7 @@ export function FollowUpChat({ contextText, profileText }: Props) {
   const { text, status, error, completedRequests, start } = useChatStream()
   const answeredRequestIdRef = useRef(0)
   const pendingQuestionRef = useRef<string | null>(null)
-  const logRef = useRef<HTMLDivElement | null>(null)
+  const latestRef = useRef<HTMLDivElement | null>(null)
 
   // 只有成功完成的请求才作为 user / assistant 完整轮次进入后续模型上下文。
   useEffect(() => {
@@ -50,12 +53,6 @@ export function FollowUpChat({ contextText, profileText }: Props) {
     }
   }, [completedRequests, status, text])
 
-  // 新回答出现时把对话滚到最新一条，免得长回答要手动往下翻
-  useEffect(() => {
-    const log = logRef.current
-    if (log) log.scrollTop = log.scrollHeight
-  }, [messages, text, status])
-
   function ask() {
     const q = question.trim()
     if (!q || status === 'streaming') return
@@ -72,30 +69,39 @@ export function FollowUpChat({ contextText, profileText }: Props) {
   }
 
   const busy = status === 'streaming'
-  const empty = messages.length === 0
+
+  // 回答区不再自己滚动，内容按页面自然流式展开；
+  // 这里只把最新一段回答带进视野，免得长回答写到下面就看不见了。
+  useEffect(() => {
+    const latest = latestRef.current
+    if (!latest) return
+    const scrollIntoView = latest.scrollIntoView
+    if (typeof scrollIntoView !== 'function') return
+    scrollIntoView.call(latest, { block: 'end' })
+  }, [text, messages])
 
   return (
     <section className="followup">
       <h2 className="section-title">继续追问</h2>
 
-      {empty ? (
-        <>
-          {busy && !text && <p className="followup-status">正在回答……</p>}
-          {busy && text && <p className="followup-a">{text}</p>}
-          {status === 'error' && <p className="followup-status">回答失败：{error}</p>}
-        </>
-      ) : (
-        <div className="followup-log" ref={logRef}>
-          {messages.map((message, index) => (
-            <p className={message.role === 'user' ? 'followup-q' : 'followup-a'} key={index}>
+      <div className="followup-log">
+        {messages.map((message, index) =>
+          message.role === 'user' ? (
+            <p className="followup-q" key={index}>
               {message.content}
             </p>
-          ))}
-          {busy && text && <p className="followup-a">{text}</p>}
-          {busy && !text && <p className="followup-status">正在回答……</p>}
-          {status === 'error' && <p className="followup-status">回答失败：{error}</p>}
-        </div>
-      )}
+          ) : (
+            <MarkdownBody key={index} markdown={message.content} classPrefix="answer" />
+          ),
+        )}
+        {busy && text && (
+          <div ref={latestRef}>
+            <MarkdownBody markdown={text} classPrefix="answer" />
+          </div>
+        )}
+        {busy && !text && <p className="followup-status">正在回答……</p>}
+        {status === 'error' && <p className="followup-status">回答失败：{error}</p>}
+      </div>
 
       <div className="followup-input">
         <input

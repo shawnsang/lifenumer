@@ -1,9 +1,16 @@
+/// <reference types="node" />
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { StrictMode } from 'react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { FollowUpChat } from '../ui/panels/FollowUpChat'
 import { streamChat } from '../llm/client'
+import { findFollowupLayoutViolations } from './helpers/followup-layout-guard'
+
+/** 全局样式源码，用于「追问回答不套框、不做内层滚动」的源码级守卫 */
+const globalCss = readFileSync(resolve(process.cwd(), 'src/styles/global.css'), 'utf-8')
 
 vi.mock('../llm/client', () => ({
   streamChat: vi.fn(),
@@ -168,5 +175,36 @@ describe('追问对话', () => {
     await waitFor(() => {
       expect(screen.getByText('答：可以')).toBeInTheDocument()
     })
+  })
+
+  it('回答里的 Markdown 被解析：二级标题成小节标题，加粗成粗体', async () => {
+    mocked.mockImplementation(async (_request, callbacks) => {
+      callbacks.onChunk('## 建议\n\n先把**节奏**放慢。')
+      callbacks.onDone()
+    })
+    const { container } = render(
+      <FollowUpChat contextText="【基本事实】……" profileText="画像" />,
+    )
+    fireEvent.change(screen.getByLabelText('追问问题'), { target: { value: '问题一' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    await waitFor(() => {
+      expect(screen.getByText('建议')).toBeInTheDocument()
+    })
+    expect(screen.getByText('建议').tagName).toBe('H3')
+    expect(screen.getByText('节奏').tagName).toBe('STRONG')
+    // 原始 markdown 标记不应以纯文本留在页面上
+    expect(container.textContent).not.toContain('##')
+    expect(container.textContent).not.toContain('**')
+  })
+
+  it('回答区不套卡片外框，也不做内层滚动', () => {
+    expect(findFollowupLayoutViolations(globalCss)).toEqual([])
+
+    // 守卫不是空洞的：把限高滚动或边框底色塞回样式里就会被抓出来
+    const polluted = `${globalCss}
+.followup-log { max-height: 320px; overflow-y: auto; }
+.followup-q { border: 1px solid var(--line); background: var(--surface); }
+`
+    expect(findFollowupLayoutViolations(polluted).length).toBeGreaterThan(0)
   })
 })

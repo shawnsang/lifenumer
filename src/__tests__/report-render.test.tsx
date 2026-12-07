@@ -290,6 +290,7 @@ describe('新增组件自身不引入取象数据', () => {
     eager: true,
   })
   const NEW_COMPONENTS = [
+    '/src/ui/components/MarkdownBody.tsx',
     '/src/ui/components/ProfileView.tsx',
     '/src/ui/components/YaoBuildAnimation.tsx',
   ]
